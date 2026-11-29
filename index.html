@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Control Baño">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1e3a8a">
+<meta name="format-detection" content="telephone=no">
+<title>Control Baño</title>
+
+<style>
+/* ============================================================
+   ESTILOS GENERALES
+   ============================================================ */
+:root{
+  --azul:#1e3a8a; --azul2:#1d4ed8; --verde:#15803d; --naranja:#b45309; --rojo:#b91c1c;
+  --texto:#0f172a; --suave:#475569; --fondo:#f1f5f9; --borde:#cbd5e1; --alerta:#fee2e2;
+}
+*{ box-sizing:border-box; }
+[hidden]{ display:none !important; }
+html{ -webkit-text-size-adjust:100%; }
+body{
+  margin:0; background:var(--fondo); color:var(--texto);
+  font:17px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  -webkit-tap-highlight-color:transparent;
+  padding-bottom:calc(96px + env(safe-area-inset-bottom));
+}
+h1,h2,h3{ margin:0; }
+h2.titulo-panel{ font-size:26px; margin:4px 0 14px; }
+h3{ font-size:20px; margin-bottom:12px; }
+
+/* Encabezado */
+.encabezado{
+  background:var(--azul); color:#fff;
+  padding:calc(12px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) 12px calc(20px + env(safe-area-inset-left));
+  display:flex; justify-content:space-between; align-items:center; gap:12px;
+}
+.encabezado h1{ font-size:24px; }
+#fechaHoy{ font-size:16px; text-transform:capitalize; opacity:.95; }
+
+/* Aviso fijo de almacenamiento */
+.aviso-fijo{ position:sticky; top:0; z-index:100; background:var(--rojo); color:#fff; padding:12px 16px; font-weight:700; }
+
+/* Paneles y tarjetas */
+.panel{ display:none; padding:16px; max-width:1100px; margin:0 auto; }
+.panel.activo{ display:block; }
+.tarjeta{ background:#fff; border:1px solid var(--borde); border-radius:14px; padding:16px; margin-bottom:16px; }
+.centrado{ text-align:center; max-width:420px; margin:24px auto; }
+.nota{ color:var(--suave); font-size:15px; margin:10px 0 0; }
+.vacio{ color:var(--suave); margin:6px 0; }
+.vacio.grande{ font-size:20px; text-align:center; padding:28px 0; font-weight:600; }
+
+/* Barra de pestañas fija */
+.tabbar{
+  position:fixed; left:0; right:0; bottom:0; display:flex; background:#fff;
+  border-top:1px solid var(--borde); padding-bottom:env(safe-area-inset-bottom); z-index:50;
+}
+.tabbar button{
+  flex:1; min-height:64px; border:0; background:none; font-size:18px; font-weight:700;
+  color:var(--suave); touch-action:manipulation;
+}
+.tabbar button[aria-selected="true"]{ color:var(--azul2); background:#eff6ff; box-shadow:inset 0 4px 0 var(--azul2); }
+
+/* Formularios */
+.form-registro{ display:grid; grid-template-columns:1fr; gap:12px; }
+@media (min-width:700px){ .form-registro{ grid-template-columns:2fr 1fr; } }
+.campo{ display:flex; flex-direction:column; gap:6px; font-weight:700; }
+input,select{
+  font-size:18px; min-height:52px; padding:8px 12px; border:2px solid var(--borde);
+  border-radius:10px; background:#fff; color:var(--texto); width:100%;
+  font-family:inherit;
+}
+input:focus,select:focus{ outline:3px solid #93c5fd; border-color:var(--azul2); }
+.fila{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+.fila input{ flex:1 1 200px; width:auto; }
+.pin-entrada{ font-size:32px; letter-spacing:.5em; text-align:center; max-width:260px; }
+
+/* Botones */
+.btn{
+  min-height:52px; padding:0 22px; font-size:18px; font-weight:700; border:0; border-radius:12px;
+  background:var(--azul2); color:#fff; cursor:pointer; touch-action:manipulation; font-family:inherit;
+}
+.btn:active{ opacity:.8; }
+.btn.sec{ background:#fff; color:var(--azul2); border:2px solid var(--azul2); }
+.btn.salida{ background:var(--naranja); }
+.btn.llegada{ background:var(--verde); }
+.btn.peligro{ background:var(--rojo); }
+.btn.grande{ min-height:76px; font-size:26px; }
+.btn.chico{ min-height:48px; padding:0 16px; font-size:16px; }
+.botones-grandes{ display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px; }
+
+/* Mensajes */
+.mensaje{ margin:12px 0 0; font-weight:700; }
+.mensaje:not(:empty){ padding:12px 14px; border-radius:10px; }
+.mensaje.ok{ background:#dcfce7; color:#14532d; }
+.mensaje.error{ background:#fee2e2; color:#7f1d1d; }
+.mensaje.aviso{ background:#fef3c7; color:#78350f; }
+.banner{ padding:12px 16px; border-radius:12px; margin-bottom:16px; font-weight:700; }
+.banner.aviso{ background:#fef3c7; color:#78350f; border:1px solid #f59e0b; }
+.toast{
+  position:fixed; left:50%; transform:translateX(-50%); bottom:calc(92px + env(safe-area-inset-bottom));
+  z-index:150; padding:14px 20px; border-radius:12px; color:#fff; font-weight:700; max-width:90vw; text-align:center;
+}
+.toast.ok{ background:#166534; } .toast.error{ background:var(--rojo); } .toast.aviso{ background:#92400e; }
+
+/* Tablas */
+.tabla-wrap{ overflow-x:auto; }
+table{ width:100%; border-collapse:collapse; }
+th,td{ padding:12px 10px; text-align:left; border-bottom:1px solid #e2e8f0; vertical-align:middle; }
+th{ font-size:15px; color:var(--suave); }
+.num{ text-align:right; font-variant-numeric:tabular-nums; }
+tr.alerta td{ background:var(--alerta); font-weight:700; color:#7f1d1d; }
+tr.alerta td:first-child{ border-left:6px solid var(--rojo); }
+td.acc{ text-align:right; white-space:nowrap; }
+td.acc .btn + .btn{ margin-left:8px; }
+.sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+
+/* Reportes */
+.segmento{ display:inline-flex; border:2px solid var(--azul2); border-radius:12px; overflow:hidden; }
+.segmento button{ min-height:48px; padding:0 26px; font-size:17px; font-weight:700; border:0; background:#fff; color:var(--azul2); }
+.segmento button[aria-pressed="true"]{ background:var(--azul2); color:#fff; }
+.controles{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; align-items:end; margin-top:12px; }
+.nav-semana{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.nav-semana span{ font-weight:700; }
+.resumen{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:16px; }
+.dato{ background:#fff; border:1px solid var(--borde); border-radius:14px; padding:14px; }
+.dato .valor{ display:block; font-size:32px; font-weight:800; color:var(--azul); }
+.dato .etq{ color:var(--suave); font-weight:700; font-size:15px; }
+.nota-ejemplo{ background:#e0e7ff; color:#1e1b4b; padding:8px 12px; border-radius:10px; font-weight:600; }
+#encabezadoImpresion{ display:none; }
+
+/* Configuración */
+.chips{ display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+.chip{ display:inline-flex; align-items:center; gap:4px; background:#e0e7ff; border-radius:999px; padding:0 4px 0 18px; font-weight:800; min-height:48px; }
+.chip button{ min-width:48px; min-height:48px; border:0; background:none; font-size:20px; color:var(--rojo); font-weight:800; }
+.pila{ display:flex; flex-direction:column; gap:12px; max-width:360px; }
+
+/* Ventana modal propia (confirmaciones) */
+.modal{ position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(15,23,42,.6); display:flex; align-items:center; justify-content:center; z-index:200; padding:16px; }
+.modal-caja{ background:#fff; border-radius:16px; padding:22px; max-width:480px; width:100%; }
+.modal-caja h2{ font-size:22px; margin-bottom:10px; }
+.modal-caja p{ margin:0 0 14px; }
+.modal-botones{ display:flex; gap:12px; justify-content:flex-end; margin-top:16px; }
+
+/* ============================================================
+   IMPRESIÓN / PDF
+   ============================================================ */
+@page{ margin:12mm; }
+@media print{
+  body{ background:#fff; padding:0; font-size:12pt; }
+  .encabezado,.tabbar,.no-print,.toast,.aviso-fijo,.modal{ display:none !important; }
+  .panel{ display:none !important; }
+  #tab-reportes.activo{ display:block !important; padding:0; max-width:none; }
+  #encabezadoImpresion{ display:block; margin-bottom:12px; }
+  #encabezadoImpresion h1{ font-size:20pt; }
+  #encabezadoImpresion p{ margin:2px 0; }
+  .tarjeta,.dato{ border:1px solid #999; break-inside:avoid; }
+  tr{ break-inside:avoid; }
+  th,td{ padding:4px 6px; font-size:10.5pt; }
+  .tabla-wrap{ overflow:visible; }
+}
+</style>
+</head>
+
+<body>
+
+<!-- Aviso si localStorage falla -->
+<div id="avisoAlmacen" class="aviso-fijo" role="alert" hidden></div>
+
+<header class="encabezado">
+  <h1>Control Baño</h1>
+  <span id="fechaHoy"></span>
+</header>
+
+<main>
+
+  <!-- ===================== PESTAÑA REGISTRO ===================== -->
+  <section id="tab-registro" class="panel activo" role="tabpanel">
+    <div id="avisoRespaldo" class="banner aviso" hidden></div>
+
+    <div class="tarjeta">
+      <div class="form-registro">
+        <label class="campo">Nombre del alumno
+          <input id="nombre" type="text" list="listaNombres" autocomplete="off" autocorrect="off"
+                 autocapitalize="words" spellcheck="false" enterkeyhint="done">
+        </label>
+        <label class="campo">Grupo
+          <select id="grupo"></select>
+        </label>
+      </div>
+      <div class="botones-grandes">
+        <button id="btnSalida" class="btn grande salida" type="button">Salida</button>
+        <button id="btnLlegada" class="btn grande llegada" type="button">Llegada</button>
+      </div>
+      <p id="msgRegistro" class="mensaje" role="status" aria-live="polite"></p>
+    </div>
+    <datalist id="listaNombres"></datalist>
+
+    <div class="tarjeta">
+      <h3>Fuera ahora <span id="contFuera"></span></h3>
+      <div id="listaFuera"></div>
+    </div>
+
+    <div class="tarjeta" id="tarjetaPrevias" hidden>
+      <h3>Salidas abiertas de días anteriores</h3>
+      <div id="listaPrevias"></div>
+    </div>
+
+    <div class="tarjeta">
+      <h3>Registros de hoy</h3>
+      <div id="listaHoy"></div>
+    </div>
+  </section>
+
+  <!-- ===================== PESTAÑA REPORTES ===================== -->
+  <section id="tab-reportes" class="panel" role="tabpanel">
+    <h2 class="titulo-panel no-print">Reportes</h2>
+
+    <div class="tarjeta no-print">
+      <div class="segmento" role="group" aria-label="Tipo de reporte">
+        <button type="button" data-modo="diario" aria-pressed="true">Diario</button>
+        <button type="button" data-modo="semanal" aria-pressed="false">Semanal</button>
+      </div>
+      <div class="controles">
+        <label class="campo" id="repBloqueFecha">Fecha
+          <input type="date" id="repFecha">
+        </label>
+        <div class="nav-semana" id="repBloqueSemana" hidden>
+          <button type="button" class="btn sec" data-accion="ant">‹ Anterior</button>
+          <span id="repRango"></span>
+          <button type="button" class="btn sec" data-accion="sig">Siguiente ›</button>
+        </div>
+        <label class="campo">Grupo
+          <select id="repGrupo"></select>
+        </label>
+        <label class="campo">Alumno
+          <select id="repAlumno"></select>
+        </label>
+      </div>
+    </div>
+
+    <div id="encabezadoImpresion"></div>
+    <div id="repResultados"></div>
+
+    <div class="tarjeta no-print">
+      <div class="fila">
+        <button type="button" class="btn" data-accion="exp-detalle">Exportar CSV</button>
+        <button type="button" class="btn" data-accion="exp-alumno">Exportar resumen por alumno (CSV)</button>
+        <button type="button" class="btn sec" data-accion="imprimir">Imprimir / PDF</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PESTAÑA CONFIGURACIÓN ===================== -->
+  <section id="tab-config" class="panel" role="tabpanel">
+    <h2 class="titulo-panel">Configuración</h2>
+
+    <div class="tarjeta">
+      <h3>Grupos</h3>
+      <div id="cfgGrupos" class="chips"></div>
+      <div class="fila">
+        <input id="nuevoGrupo" type="text" maxlength="12" placeholder="Ej. 3D" autocomplete="off"
+               autocorrect="off" autocapitalize="characters" spellcheck="false" aria-label="Nuevo grupo">
+        <button type="button" class="btn" data-accion="grupo-agregar">Agregar grupo</button>
+      </div>
+      <p class="nota">Quitar un grupo no borra los registros existentes.</p>
+    </div>
+
+    <div class="tarjeta">
+      <h3>Alerta de tiempo</h3>
+      <label class="campo" style="max-width:300px">Umbral de alerta (minutos)
+        <input id="cfgUmbral" type="number" inputmode="numeric" min="1" max="240" step="1">
+      </label>
+      <p class="nota">Las salidas que superen este tiempo se resaltan en rojo.</p>
+    </div>
+
+    <div class="tarjeta">
+      <h3>PIN de Reportes y Configuración</h3>
+      <div id="cfgPin"></div>
+    </div>
+
+    <div class="tarjeta">
+      <h3>Respaldo</h3>
+      <p id="cfgRespaldo"></p>
+      <div class="fila">
+        <button type="button" class="btn" data-accion="respaldo-exp">Exportar respaldo (JSON)</button>
+        <button type="button" class="btn sec" data-accion="respaldo-imp">Importar respaldo</button>
+        <input type="file" id="archivoRespaldo" accept=".json,application/json" hidden>
+      </div>
+      <p class="nota">El respaldo incluye registros, grupos y umbral; no incluye el PIN.</p>
+    </div>
+
+    <div class="tarjeta">
+      <h3>Datos</h3>
+      <div class="fila">
+        <button type="button" class="btn sec" data-accion="ejemplo-cargar">Cargar datos de ejemplo</button>
+        <button type="button" class="btn sec" data-accion="ejemplo-quitar">Quitar datos de ejemplo</button>
+        <button type="button" class="btn peligro" data-accion="borrar-todo">Borrar todos los datos</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PANTALLA DE PIN ===================== -->
+  <section id="tab-bloqueo" class="panel" role="tabpanel">
+    <div class="tarjeta centrado">
+      <h2>Sección protegida</h2>
+      <p>Escribe el PIN de 4 dígitos para entrar a <strong id="bloqueoSeccion"></strong>.</p>
+      <input id="pinEntrada" class="pin-entrada" type="password" inputmode="numeric" pattern="[0-9]*"
+             maxlength="4" autocomplete="off" aria-label="PIN de 4 dígitos">
+      <p id="pinMsg" class="mensaje error" role="alert"></p>
+    </div>
+  </section>
+
+</main>
+
+<!-- Navegación con tres pestañas fijas -->
+<nav class="tabbar" role="tablist" aria-label="Secciones">
+  <button type="button" role="tab" data-tab="registro" aria-selected="true">Registro</button>
+  <button type="button" role="tab" data-tab="reportes" aria-selected="false">Reportes</button>
+  <button type="button" role="tab" data-tab="config" aria-selected="false">Configuración</button>
+</nav>
+
+<div id="toast" class="toast ok" role="status" aria-live="polite" hidden></div>
+
+<!-- Ventana modal reutilizable -->
+<div id="modal" class="modal" hidden>
+  <div class="modal-caja" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
+    <h2 id="modalTitulo"></h2>
+    <p id="modalTexto"></p>
+    <input id="modalEntrada" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+    <div class="modal-botones">
+      <button type="button" id="modalCancelar" class="btn sec">Cancelar</button>
+      <button type="button" id="modalAceptar" class="btn">Aceptar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+/* ============================================================
+   1. CONSTANTES Y UTILIDADES DE FECHA (siempre hora LOCAL)
+   Las fechas se guardan como texto "AAAA-MM-DDTHH:MM:SS" en hora
+   local del iPad. El día de un registro es el de su salida.
+   ============================================================ */
+var CLAVE = 'controlBano.datos';
+var ESQUEMA = 1;
+var GRUPOS_BASE = ['1A','1B','1C','2A','2B','2C','3A','3B','3C'];
+var UMBRAL_BASE = 10;
+var MS_INACTIVIDAD = 2 * 60 * 1000;
+var DIAS_SEM = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+var RE_FECHA_HORA = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})$/;
+var PROTEGIDAS = ['reportes', 'config'];
+
+function $(id) { return document.getElementById(id); }
+function pad(n) { return String(n).padStart(2, '0'); }
+function fmtDia(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function fmtLocal(d) { return fmtDia(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
+function parseLocal(s) {
+  var m = RE_FECHA_HORA.exec(s);
+  return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+}
+function fechaValida(s) { return typeof s === 'string' && RE_FECHA_HORA.test(s) && fmtLocal(parseLocal(s)) === s; }
+function parseDia(s) { var p = s.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+function sumarDias(s, n) { var p = s.split('-').map(Number); return fmtDia(new Date(p[0], p[1] - 1, p[2] + n)); }
+function lunesDe(s) { return sumarDias(s, -((parseDia(s).getDay() + 6) % 7)); }
+function hoy() { return fmtDia(new Date()); }
+function diaDe(r) { return r.salida.slice(0, 10); }
+function horaDe(s) { return s.slice(11, 16); }
+function fmtFecha(s) { return s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4); }
+
+/* Registro abierto = sin llegada y no cerrado manualmente */
+function abierto(r) { return !r.llegada && !r.cerradoSinLlegada; }
+/* Duración en minutos (null si no hubo llegada) */
+function minutosDe(r) {
+  if (!r.llegada) return null;
+  return Math.max(0, Math.round((parseLocal(r.llegada) - parseLocal(r.salida)) / 60000));
+}
+function minutosFuera(r) { return Math.max(0, Math.floor((Date.now() - parseLocal(r.salida).getTime()) / 60000)); }
+/* Texto de llegada; si cruza medianoche añade la fecha (dd/mm) */
+function textoLlegada(r) {
+  if (!r.llegada) return 'Sin regreso';
+  var t = horaDe(r.llegada);
+  if (r.llegada.slice(0, 10) !== diaDe(r)) t += ' (' + r.llegada.slice(8, 10) + '/' + r.llegada.slice(5, 7) + ')';
+  return t;
+}
+function porSalidaAsc(a, b) { return a.salida < b.salida ? -1 : (a.salida > b.salida ? 1 : 0); }
+
+/* ============================================================
+   2. TEXTO: escape, normalización y nombres
+   ============================================================ */
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+/* Quita espacios sobrantes, acentos y mayúsculas (para comparar) */
+function normalizar(s) {
+  return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+function capitalizar(s) {
+  return s.toLocaleLowerCase('es-MX').replace(/(^|\s)(\S)/g, function (m, a, b) { return a + b.toLocaleUpperCase('es-MX'); });
+}
+function limpiarNombre(s) { return capitalizar(String(s).replace(/\s+/g, ' ').trim()); }
+/* Mismo nombre normalizado + mismo grupo = misma persona */
+function clave(nombre, grupo) { return normalizar(nombre) + '|' + normalizar(grupo); }
+var contadorId = 0;
+function nuevoId() {
+  contadorId++;
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + contadorId.toString(36);
+}
+/* Hash sencillo del PIN (disuasorio; los datos viven en el propio iPad) */
+function hashPin(pin) {
+  var h = 5381, s = 'cb:' + pin;
+  for (var i = 0; i < s.length; i++) { h = ((h << 5) + h + s.charCodeAt(i)) | 0; }
+  return String(h >>> 0);
+}
+
+/* ============================================================
+   3. ALMACENAMIENTO (una sola clave, con versión de esquema)
+   ============================================================ */
+var estado;
+var almacenOk = true;
+
+function nuevoEstado() {
+  return { schema: ESQUEMA, creado: fmtLocal(new Date()), grupos: GRUPOS_BASE.slice(), umbral: UMBRAL_BASE,
+           pin: null, ultimoRespaldo: null, registros: [] };
+}
+
+/* Valida y limpia un objeto de datos (carga local o respaldo importado) */
+function sanear(d, estricto) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('Archivo no válido');
+  if (estricto && !Array.isArray(d.registros)) throw new Error('No contiene registros');
+  var base = nuevoEstado(), ids = {}, descartados = 0, registros = [];
+  (Array.isArray(d.registros) ? d.registros : []).forEach(function (x) {
+    if (!x || typeof x !== 'object') { descartados++; return; }
+    var nombre = typeof x.nombre === 'string' ? x.nombre.replace(/\s+/g, ' ').trim() : '';
+    var grupo = typeof x.grupo === 'string' ? x.grupo.trim() : '';
+    var llegadaOk = (x.llegada === null || x.llegada === undefined || fechaValida(x.llegada));
+    if (!nombre || !grupo || !fechaValida(x.salida) || !llegadaOk) { descartados++; return; }
+    var id = (typeof x.id === 'string' && x.id && !ids[x.id]) ? x.id : nuevoId();
+    ids[id] = true;
+    registros.push({ id: id, nombre: nombre, grupo: grupo, salida: x.salida, llegada: x.llegada || null,
+                     cerradoSinLlegada: !!x.cerradoSinLlegada && !x.llegada, ejemplo: !!x.ejemplo });
+  });
+  var grupos = base.grupos;
+  if (Array.isArray(d.grupos)) {
+    grupos = [];
+    d.grupos.forEach(function (g) {
+      if (typeof g !== 'string') return;
+      g = g.replace(/\s+/g, ' ').trim().slice(0, 12);
+      if (g && !grupos.some(function (h) { return normalizar(h) === normalizar(g); })) grupos.push(g);
+    });
+  }
+  var umbral = (typeof d.umbral === 'number' && isFinite(d.umbral) && d.umbral >= 1 && d.umbral <= 240) ? Math.round(d.umbral) : UMBRAL_BASE;
+  return {
+    estado: {
+      schema: ESQUEMA,
+      creado: fechaValida(d.creado) ? d.creado : base.creado,
+      grupos: grupos, umbral: umbral,
+      pin: (typeof d.pin === 'string' && /^\d+$/.test(d.pin)) ? d.pin : null,
+      ultimoRespaldo: fechaValida(d.ultimoRespaldo) ? d.ultimoRespaldo : null,
+      registros: registros
+    },
+    descartados: descartados
+  };
+}
+
+function cargar() {
+  var raw = null;
+  try { raw = localStorage.getItem(CLAVE); } catch (e) { almacenOk = false; return nuevoEstado(); }
+  if (!raw) return nuevoEstado();
+  try { return sanear(JSON.parse(raw), false).estado; }
+  catch (e) {
+    /* Datos dañados: se conserva una copia antes de empezar de cero */
+    try { localStorage.setItem(CLAVE + '.corrupto', raw); } catch (_) {}
+    setTimeout(function () { toast('Los datos guardados estaban dañados; se inició de cero.', 'error'); }, 300);
+    return nuevoEstado();
+  }
+}
+
+function avisoAlmacen(mostrar) {
+  var a = $('avisoAlmacen');
+  a.hidden = !mostrar;
+  if (mostrar) a.textContent = '⚠ No se puede guardar en este dispositivo (¿navegación privada o almacenamiento lleno?). Los cambios se perderán al cerrar la app. Exporta un respaldo.';
+}
+
+/* Se llama después de cada acción */
+function guardar() {
+  try {
+    localStorage.setItem(CLAVE, JSON.stringify(estado));
+    if (!almacenOk) { almacenOk = true; }
+    avisoAlmacen(false);
+    return true;
+  } catch (e) {
+    almacenOk = false; avisoAlmacen(true); return false;
+  }
+}
+
+function pedirPersistencia() {
+  try {
+    if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(function () {}); }
+  } catch (e) {}
+}
+
+/* ============================================================
+   4. INTERFAZ: mensajes, toast, diálogos
+   ============================================================ */
+var tToast = null, tMsg = null;
+function toast(texto, tipo) {
+  var t = $('toast');
+  t.textContent = texto; t.className = 'toast ' + (tipo || 'ok'); t.hidden = false;
+  clearTimeout(tToast);
+  tToast = setTimeout(function () { t.hidden = true; }, 4500);
+}
+function msg(texto, tipo) {
+  var m = $('msgRegistro');
+  m.textContent = texto; m.className = 'mensaje ' + tipo;
+  clearTimeout(tMsg);
+  tMsg = setTimeout(function () { m.textContent = ''; m.className = 'mensaje'; }, 7000);
+}
+
+/* Diálogo propio. Devuelve true/false, o el texto (o null) si lleva entrada */
+function dialogo(o) {
+  return new Promise(function (resolver) {
+    $('modalTitulo').textContent = o.titulo || '';
+    $('modalTexto').textContent = o.texto || '';
+    var ent = $('modalEntrada'), ac = $('modalAceptar'), ca = $('modalCancelar');
+    ent.hidden = !o.entrada; ent.value = '';
+    ac.textContent = o.aceptar || 'Aceptar';
+    ac.className = 'btn' + (o.peligro ? ' peligro' : '');
+    $('modal').hidden = false;
+    if (o.entrada) ent.focus();
+    function cerrar(v) { $('modal').hidden = true; ac.onclick = null; ca.onclick = null; resolver(v); }
+    ac.onclick = function () { cerrar(o.entrada ? ent.value : true); };
+    ca.onclick = function () { cerrar(o.entrada ? null : false); };
+  });
+}
+
+/* Genera una tabla. cols: [[etiqueta, esNumerico], ...]; filas: arreglos de HTML o {c:clase, t:celdas} */
+function tabla(cols, filas) {
+  var h = '<div class="tabla-wrap"><table><thead><tr>';
+  cols.forEach(function (c) { h += '<th' + (c[1] ? ' class="num"' : '') + '>' + c[0] + '</th>'; });
+  h += '</tr></thead><tbody>';
+  filas.forEach(function (f) {
+    var celdas = Array.isArray(f) ? f : f.t;
+    var clase = Array.isArray(f) ? '' : (f.c || '');
+    h += '<tr' + (clase ? ' class="' + clase + '"' : '') + '>';
+    celdas.forEach(function (c, i) { h += '<td' + (cols[i][1] ? ' class="num"' : '') + '>' + c + '</td>'; });
+    h += '</tr>';
+  });
+  return h + '</tbody></table></div>';
+}
+
+/* Entrega un archivo: compartir (iPad) o descarga con enlace. Devuelve true si se entregó */
+async function entregarArchivo(nombre, contenido, mime) {
+  var blob = new Blob([contenido], { type: mime });
+  try {
+    if (typeof File === 'function' && navigator.canShare && navigator.share) {
+      var f = new File([blob], nombre, { type: mime });
+      if (navigator.canShare({ files: [f] })) {
+        await navigator.share({ files: [f], title: nombre });
+        return true;
+      }
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return false; /* el usuario canceló */
+  }
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  return true;
+}
+
+/* CSV: UTF-8 con BOM, coma como separador, comillas si hace falta */
+function csvCampo(v) {
+  var s = String(v == null ? '' : v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; /* evita fórmulas en hojas de cálculo */
+  if (/[",\r\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+function csv(filas) {
+  return '\uFEFF' + filas.map(function (f) { return f.map(csvCampo).join(','); }).join('\r\n') + '\r\n';
+}
+
+/* Ícono para la pantalla de inicio, dibujado con canvas */
+function generarIcono() {
+  try {
+    var c = document.createElement('canvas'); c.width = 180; c.height = 180;
+    var g = c.getContext('2d');
+    g.fillStyle = '#1e3a8a'; g.fillRect(0, 0, 180, 180);
+    g.fillStyle = '#ffffff'; g.fillRect(48, 26, 84, 130);   /* marco */
+    g.fillStyle = '#1d4ed8'; g.fillRect(58, 36, 64, 120);   /* puerta */
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(108, 98, 6, 0, Math.PI * 2); g.fill(); /* perilla */
+    g.fillStyle = '#22c55e'; g.beginPath(); g.arc(90, 22, 8, 0, Math.PI * 2); g.fill();  /* luz */
+    var l = document.createElement('link');
+    l.rel = 'apple-touch-icon'; l.href = c.toDataURL('image/png');
+    document.head.appendChild(l);
+  } catch (e) {}
+}
+
+/* ============================================================
+   5. PESTAÑAS, PIN E INACTIVIDAD
+   ============================================================ */
+var pestana = 'registro';
+var desbloqueada = null;           /* pestaña protegida actualmente desbloqueada */
+var ultimaActividad = Date.now();
+
+function irA(nombre) {
+  if (nombre === pestana && (!PROTEGIDAS.includes(nombre) || desbloqueada === nombre)) return;
+  desbloqueada = null;             /* al cambiar de pestaña se vuelve a pedir el PIN */
+  pestana = nombre;
+  if (nombre === 'reportes') { rep.fecha = hoy(); rep.semana = lunesDe(hoy()); }
+  actualizarPestanas();
+}
+
+function actualizarPestanas() {
+  var bloqueada = PROTEGIDAS.includes(pestana) && !!estado.pin && desbloqueada !== pestana;
+  ['registro', 'reportes', 'config'].forEach(function (p) {
+    $('tab-' + p).classList.toggle('activo', !bloqueada && p === pestana);
+  });
+  $('tab-bloqueo').classList.toggle('activo', bloqueada);
+  document.querySelectorAll('.tabbar button').forEach(function (b) {
+    b.setAttribute('aria-selected', b.dataset.tab === pestana ? 'true' : 'false');
+  });
+  if (bloqueada) {
+    $('bloqueoSeccion').textContent = pestana === 'reportes' ? 'Reportes' : 'Configuración';
+    $('pinEntrada').value = ''; $('pinMsg').textContent = '';
+    $('pinEntrada').focus();
+    return;
+  }
+  if (pestana === 'registro') renderRegistro();
+  else if (pestana === 'reportes') renderReportes();
+  else renderConfig();
+}
+
+function verificarInactividad() {
+  if (estado.pin && PROTEGIDAS.includes(pestana) && desbloqueada === pestana &&
+      Date.now() - ultimaActividad > MS_INACTIVIDAD) {
+    desbloqueada = null;
+    actualizarPestanas();
+  }
+}
+
+/* ============================================================
+   6. PESTAÑA REGISTRO
+   ============================================================ */
+function renderGrupoSelect() {
+  var sel = $('grupo'), actual = sel.value;
+  sel.innerHTML = '<option value="">Selecciona grupo</option>' +
+    estado.grupos.map(function (g) { return '<option value="' + esc(g) + '">' + esc(g) + '</option>'; }).join('');
+  sel.value = estado.grupos.indexOf(actual) >= 0 ? actual : '';
+}
+
+function renderDatalist() {
+  var mapa = {};
+  estado.registros.slice().sort(porSalidaAsc).forEach(function (r) { mapa[normalizar(r.nombre)] = r.nombre; });
+  var nombres = Object.keys(mapa).map(function (k) { return mapa[k]; })
+    .sort(function (a, b) { return a.localeCompare(b, 'es'); });
+  $('listaNombres').innerHTML = nombres.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
+}
+
+function renderAvisoRespaldo() {
+  var b = $('avisoRespaldo');
+  if (!estado.registros.length) { b.hidden = true; return; }
+  var ref = estado.ultimoRespaldo || estado.creado;
+  var dias = (Date.now() - parseLocal(ref).getTime()) / 86400000;
+  if (dias > 7) {
+    b.hidden = false;
+    b.textContent = estado.ultimoRespaldo
+      ? 'Han pasado más de 7 días desde tu último respaldo. Ve a Configuración y exporta un respaldo (JSON).'
+      : 'Aún no has hecho ningún respaldo. Ve a Configuración y exporta un respaldo (JSON).';
+  } else { b.hidden = true; }
+}
+
+function renderListas() {
+  var h = hoy(), umbral = estado.umbral;
+  var abiertas = estado.registros.filter(abierto).sort(porSalidaAsc);
+  var fuera = abiertas.filter(function (r) { return diaDe(r) === h; });
+  var previas = abiertas.filter(function (r) { return diaDe(r) !== h; });
+
+  /* Fuera ahora */
+  $('contFuera').textContent = fuera.length ? '(' + fuera.length + ')' : '';
+  $('listaFuera').innerHTML = fuera.length ? tabla(
+    [['Nombre'], ['Grupo'], ['Salida'], ['Minutos', true], ['<span class="sr">Acciones</span>']],
+    fuera.map(function (r) {
+      var m = minutosFuera(r), alerta = m > umbral;
+      return { c: alerta ? 'alerta' : '', t: [
+        esc(r.nombre), esc(r.grupo), horaDe(r.salida),
+        m + ' min' + (alerta ? ' ⚠' : ''),
+        '<button type="button" class="btn llegada chico" data-accion="llegada" data-id="' + esc(r.id) + '">Llegada</button>'
+      ]};
+    })
+  ) : '<p class="vacio">Nadie fuera en este momento.</p>';
+
+  /* Días anteriores */
+  $('tarjetaPrevias').hidden = !previas.length;
+  $('listaPrevias').innerHTML = previas.length ? tabla(
+    [['Fecha'], ['Nombre'], ['Grupo'], ['Salida'], ['<span class="sr">Acciones</span>']],
+    previas.map(function (r) {
+      return [
+        fmtFecha(diaDe(r)), esc(r.nombre), esc(r.grupo), horaDe(r.salida),
+        '<span class="acc"><button type="button" class="btn llegada chico" data-accion="llegada" data-id="' + esc(r.id) + '">Llegada</button> ' +
+        '<button type="button" class="btn sec chico" data-accion="cerrar" data-id="' + esc(r.id) + '">Cerrar sin regreso</button></span>'
+      ];
+    })
+  ) : '';
+
+  /* Registros de hoy (más reciente arriba) */
+  var delDia = estado.registros.filter(function (r) { return diaDe(r) === h; })
+    .sort(function (a, b) { return porSalidaAsc(b, a); });
+  $('listaHoy').innerHTML = delDia.length ? tabla(
+    [['Nombre'], ['Grupo'], ['Salida'], ['Llegada'], ['Duración', true], ['<span class="sr">Acciones</span>']],
+    delDia.map(function (r) {
+      var m = minutosDe(r);
+      var ll = abierto(r) ? '<strong>Fuera</strong>' : esc(textoLlegada(r));
+      return [
+        esc(r.nombre), esc(r.grupo), horaDe(r.salida), ll, m === null ? '—' : m + ' min',
+        '<button type="button" class="btn peligro chico" data-accion="eliminar" data-id="' + esc(r.id) + '">Eliminar</button>'
+      ];
+    })
+  ) : '<p class="vacio">Aún no hay registros hoy.</p>';
+}
+
+function renderRegistro() {
+  renderAvisoRespaldo();
+  renderDatalist();
+  renderListas();
+}
+
+function leerFormulario() {
+  return { nombre: limpiarNombre($('nombre').value), grupo: $('grupo').value };
+}
+function limpiarFormulario() { $('nombre').value = ''; $('grupo').value = ''; }
+
+function accionSalida() {
+  var f = leerFormulario();
+  if (!f.nombre) { msg('Escribe el nombre del alumno.', 'error'); $('nombre').focus(); return; }
+  if (!f.grupo) { msg('Selecciona el grupo.', 'error'); return; }
+  var k = clave(f.nombre, f.grupo);
+  var yaFuera = estado.registros.filter(function (r) { return abierto(r) && clave(r.nombre, r.grupo) === k; })[0];
+  if (yaFuera) {
+    var cuando = diaDe(yaFuera) === hoy() ? 'las ' + horaDe(yaFuera.salida) : 'las ' + horaDe(yaFuera.salida) + ' del ' + fmtFecha(diaDe(yaFuera));
+    msg(yaFuera.nombre + ' (' + yaFuera.grupo + ') ya tiene una salida abierta desde ' + cuando + '. Registra su llegada primero.', 'aviso');
+    return;
+  }
+  var r = { id: nuevoId(), nombre: f.nombre, grupo: f.grupo, salida: fmtLocal(new Date()),
+            llegada: null, cerradoSinLlegada: false, ejemplo: false };
+  estado.registros.push(r);
+  guardar();
+  limpiarFormulario();
+  msg('Salida registrada: ' + r.nombre + ' · ' + r.grupo + ' · ' + horaDe(r.salida), 'ok');
+  renderRegistro();
+}
+
+function marcarLlegada(r) {
+  r.llegada = fmtLocal(new Date());
+  guardar();
+  msg('Llegada registrada: ' + r.nombre + ' · ' + r.grupo + ' · ' + horaDe(r.llegada) + ' (' + minutosDe(r) + ' min)', 'ok');
+  renderRegistro();
+}
+
+function accionLlegada() {
+  var f = leerFormulario();
+  if (!f.nombre) { msg('Escribe el nombre del alumno.', 'error'); $('nombre').focus(); return; }
+  if (!f.grupo) { msg('Selecciona el grupo.', 'error'); return; }
+  var k = clave(f.nombre, f.grupo);
+  var abiertas = estado.registros.filter(function (r) { return abierto(r) && clave(r.nombre, r.grupo) === k; }).sort(porSalidaAsc);
+  if (!abiertas.length) {
+    var otro = estado.registros.filter(function (r) { return abierto(r) && normalizar(r.nombre) === normalizar(f.nombre); })[0];
+    msg('No hay una salida abierta para ' + f.nombre + ' (' + f.grupo + ').' +
+        (otro ? ' Hay una salida abierta con ese nombre en el grupo ' + otro.grupo + '; revisa el grupo.' : ''), 'aviso');
+    return;
+  }
+  limpiarFormulario();
+  marcarLlegada(abiertas[0]);
+}
+
+/* Botones dentro de las listas del Registro */
+async function clickRegistro(e) {
+  var b = e.target.closest('button[data-accion]');
+  if (!b) return;
+  var r = estado.registros.filter(function (x) { return x.id === b.dataset.id; })[0];
+  if (!r) return;
+  if (b.dataset.accion === 'llegada') {
+    if (abierto(r)) marcarLlegada(r);
+  } else if (b.dataset.accion === 'cerrar') {
+    var ok = await dialogo({ titulo: 'Cerrar sin regreso', texto: r.nombre + ' (' + r.grupo + ') saldrá de la lista sin hora de llegada. ¿Continuar?', aceptar: 'Cerrar sin regreso' });
+    if (!ok) return;
+    r.cerradoSinLlegada = true; guardar(); renderRegistro();
+    msg('Salida cerrada sin regreso: ' + r.nombre + ' · ' + r.grupo, 'aviso');
+  } else if (b.dataset.accion === 'eliminar') {
+    var ok2 = await dialogo({ titulo: 'Eliminar registro', texto: '¿Eliminar el registro de ' + r.nombre + ' (' + r.grupo + ') de las ' + horaDe(r.salida) + '? No se puede deshacer.', aceptar: 'Eliminar', peligro: true });
+    if (!ok2) return;
+    estado.registros = estado.registros.filter(function (x) { return x.id !== r.id; });
+    guardar(); renderRegistro();
+    msg('Registro eliminado.', 'aviso');
+  }
+}
+
+/* ============================================================
+   7. PESTAÑA REPORTES
+   ============================================================ */
+var rep = { modo: 'diario', fecha: '', semana: '', grupo: '', alumno: '' };
+
+function diasDelPeriodo() {
+  if (rep.modo === 'diario') return [rep.fecha];
+  var out = [];
+  for (var i = 0; i < 7; i++) out.push(sumarDias(rep.semana, i));
+  return out;
+}
+function etiquetaPeriodo() {
+  if (rep.modo === 'diario') return DIAS_SEM[parseDia(rep.fecha).getDay()] + ' ' + fmtFecha(rep.fecha);
+  return 'Semana del ' + fmtFecha(rep.semana) + ' al ' + fmtFecha(sumarDias(rep.semana, 6));
+}
+/* Grupos configurados + grupos que aparecen en registros (aunque ya se hayan quitado) */
+function gruposConocidos() {
+  var vistos = {}, extra = [];
+  estado.grupos.forEach(function (g) { vistos[g] = true; });
+  estado.registros.forEach(function (r) { if (!vistos[r.grupo]) { vistos[r.grupo] = true; extra.push(r.grupo); } });
+  extra.sort(function (a, b) { return a.localeCompare(b, 'es'); });
+  return estado.grupos.concat(extra);
+}
+
+function calcularReporte() {
+  var dias = diasDelPeriodo(), set = {};
+  dias.forEach(function (d) { set[d] = true; });
+  var enPeriodo = estado.registros.filter(function (r) { return set[diaDe(r)]; });
+  var grupos = gruposConocidos();
+  if (rep.grupo && grupos.indexOf(rep.grupo) < 0) rep.grupo = '';
+  var delGrupo = rep.grupo ? enPeriodo.filter(function (r) { return r.grupo === rep.grupo; }) : enPeriodo;
+  var alumnos = {};
+  delGrupo.slice().sort(porSalidaAsc).forEach(function (r) { alumnos[clave(r.nombre, r.grupo)] = { nombre: r.nombre, grupo: r.grupo }; });
+  if (rep.alumno && !alumnos[rep.alumno]) rep.alumno = '';
+  var lista = (rep.alumno ? delGrupo.filter(function (r) { return clave(r.nombre, r.grupo) === rep.alumno; }) : delGrupo)
+    .slice().sort(porSalidaAsc);
+  return { dias: dias, grupos: grupos, alumnos: alumnos, lista: lista };
+}
+
+/* Totales de una lista. Sin regreso: cuenta como salida pero no suma minutos ni promedio */
+function resumen(lista) {
+  var als = {}, n = 0, min = 0, con = 0;
+  lista.forEach(function (r) {
+    als[clave(r.nombre, r.grupo)] = true;
+    var m = minutosDe(r);
+    if (m !== null) { min += m; con++; }
+  });
+  for (var k in als) n++;
+  return { salidas: lista.length, alumnos: n, minutos: min, conRegreso: con, promedio: con ? min / con : null };
+}
+function fmtNum(n) { return n === null ? '—' : n.toLocaleString('es-MX', { maximumFractionDigits: 1 }); }
+
+/* Resumen por alumno ordenado de más a menos salidas */
+function porAlumno(lista) {
+  var mapa = {}, orden = [];
+  lista.forEach(function (r) {
+    var k = clave(r.nombre, r.grupo);
+    if (!mapa[k]) { mapa[k] = { nombre: r.nombre, grupo: r.grupo, lista: [] }; orden.push(k); }
+    mapa[k].lista.push(r);
+  });
+  return orden.map(function (k) { var a = mapa[k]; a.res = resumen(a.lista); return a; })
+    .sort(function (a, b) { return (b.res.salidas - a.res.salidas) || a.nombre.localeCompare(b.nombre, 'es'); });
+}
+
+function renderReportes() {
+  var c = calcularReporte();
+
+  /* Controles */
+  document.querySelectorAll('#tab-reportes .segmento button').forEach(function (b) {
+    b.setAttribute('aria-pressed', b.dataset.modo === rep.modo ? 'true' : 'false');
+  });
+  $('repBloqueFecha').hidden = rep.modo !== 'diario';
+  $('repBloqueSemana').hidden = rep.modo !== 'semanal';
+  $('repFecha').value = rep.fecha;
+  $('repRango').textContent = fmtFecha(rep.semana) + ' – ' + fmtFecha(sumarDias(rep.semana, 6));
+  $('repGrupo').innerHTML = '<option value="">Todos</option>' + c.grupos.map(function (g) {
+    return '<option value="' + esc(g) + '"' + (g === rep.grupo ? ' selected' : '') + '>' + esc(g) + '</option>';
+  }).join('');
+  var claves = Object.keys(c.alumnos).sort(function (a, b) { return c.alumnos[a].nombre.localeCompare(c.alumnos[b].nombre, 'es'); });
+  $('repAlumno').innerHTML = '<option value="">Todos</option>' + claves.map(function (k) {
+    var a = c.alumnos[k], et = rep.grupo ? a.nombre : a.nombre + ' (' + a.grupo + ')';
+    return '<option value="' + esc(k) + '"' + (k === rep.alumno ? ' selected' : '') + '>' + esc(et) + '</option>';
+  }).join('');
+
+  /* Encabezado para imprimir */
+  var textoAlumno = rep.alumno && c.alumnos[rep.alumno] ? c.alumnos[rep.alumno].nombre + ' (' + c.alumnos[rep.alumno].grupo + ')' : 'Todos';
+  $('encabezadoImpresion').innerHTML =
+    '<h1>Control Baño · Reporte ' + (rep.modo === 'diario' ? 'diario' : 'semanal') + '</h1>' +
+    '<p><strong>Periodo:</strong> ' + esc(etiquetaPeriodo()) + '</p>' +
+    '<p><strong>Filtros:</strong> Grupo: ' + esc(rep.grupo || 'Todos') + ' · Alumno: ' + esc(textoAlumno) + '</p>' +
+    '<p><strong>Impreso:</strong> ' + esc(fmtFecha(hoy()) + ' ' + horaDe(fmtLocal(new Date()))) + '</p>';
+
+  /* Resultados */
+  var cont = $('repResultados');
+  if (!c.lista.length) {
+    cont.innerHTML = '<div class="tarjeta"><p class="vacio grande">Sin registros en este periodo</p></div>';
+    return;
+  }
+  var t = resumen(c.lista), h = '';
+  if (c.lista.some(function (r) { return r.ejemplo; })) h += '<p class="nota-ejemplo">Este reporte incluye datos de ejemplo.</p>';
+
+  h += '<div class="resumen">' +
+    '<div class="dato"><span class="valor">' + fmtNum(t.salidas) + '</span><span class="etq">Total de salidas</span></div>' +
+    '<div class="dato"><span class="valor">' + fmtNum(t.alumnos) + '</span><span class="etq">Alumnos distintos</span></div>' +
+    '<div class="dato"><span class="valor">' + fmtNum(t.minutos) + '</span><span class="etq">Minutos totales</span></div>' +
+    '<div class="dato"><span class="valor">' + fmtNum(t.promedio) + '</span><span class="etq">Promedio por salida (min)</span></div>' +
+    '</div>';
+
+  /* Por grupo */
+  var filasG = [];
+  c.grupos.forEach(function (g) {
+    var l = c.lista.filter(function (r) { return r.grupo === g; });
+    if (!l.length) return;
+    var s = resumen(l);
+    filasG.push([esc(g), fmtNum(s.salidas), fmtNum(s.alumnos), fmtNum(s.minutos), fmtNum(s.promedio)]);
+  });
+  h += '<div class="tarjeta"><h3>Por grupo</h3>' +
+    tabla([['Grupo'], ['Salidas', true], ['Alumnos distintos', true], ['Minutos totales', true], ['Promedio (min)', true]], filasG) + '</div>';
+
+  /* Por alumno */
+  h += '<div class="tarjeta"><h3>Por alumno</h3>' +
+    tabla([['Nombre'], ['Grupo'], ['Salidas', true], ['Minutos totales', true], ['Promedio (min)', true]],
+      porAlumno(c.lista).map(function (a) {
+        return [esc(a.nombre), esc(a.grupo), fmtNum(a.res.salidas), fmtNum(a.res.minutos), fmtNum(a.res.promedio)];
+      })) + '</div>';
+
+  /* Por día (solo semanal) */
+  if (rep.modo === 'semanal') {
+    var filasD = c.dias.map(function (d) {
+      var n = c.lista.filter(function (r) { return diaDe(r) === d; }).length;
+      return [esc(DIAS_SEM[parseDia(d).getDay()] + ' ' + fmtFecha(d).slice(0, 5)), fmtNum(n)];
+    });
+    h += '<div class="tarjeta"><h3>Por día</h3>' + tabla([['Día'], ['Salidas', true]], filasD) + '</div>';
+  }
+
+  /* Detalle */
+  h += '<div class="tarjeta"><h3>Detalle</h3>' +
+    tabla([['Fecha'], ['Nombre'], ['Grupo'], ['Salida'], ['Llegada'], ['Duración', true]],
+      c.lista.map(function (r) {
+        var m = minutosDe(r);
+        return [fmtFecha(diaDe(r)), esc(r.nombre), esc(r.grupo), horaDe(r.salida), esc(textoLlegada(r)), m === null ? '—' : m + ' min'];
+      })) + '</div>';
+
+  cont.innerHTML = h;
+}
+
+function nombrePeriodoArchivo() { return rep.modo === 'diario' ? 'diario-' + rep.fecha : 'semanal-' + rep.semana; }
+
+function exportarDetalle() {
+  var c = calcularReporte();
+  if (!c.lista.length) { toast('No hay registros para exportar en este periodo.', 'aviso'); return; }
+  var filas = [['Fecha', 'Nombre', 'Grupo', 'Salida', 'Llegada', 'Duración (min)']];
+  c.lista.forEach(function (r) {
+    var m = minutosDe(r);
+    filas.push([diaDe(r), r.nombre, r.grupo, horaDe(r.salida), textoLlegada(r), m === null ? '' : m]);
+  });
+  entregarArchivo('detalle-bano-' + nombrePeriodoArchivo() + '.csv', csv(filas), 'text/csv;charset=utf-8');
+}
+
+function exportarAlumnos() {
+  var c = calcularReporte();
+  if (!c.lista.length) { toast('No hay registros para exportar en este periodo.', 'aviso'); return; }
+  var filas = [['Nombre', 'Grupo', 'Salidas', 'Minutos totales', 'Promedio (min)']];
+  porAlumno(c.lista).forEach(function (a) {
+    filas.push([a.nombre, a.grupo, a.res.salidas, a.res.minutos, a.res.promedio === null ? '' : a.res.promedio.toFixed(1)]);
+  });
+  entregarArchivo('resumen-alumnos-bano-' + nombrePeriodoArchivo() + '.csv', csv(filas), 'text/csv;charset=utf-8');
+}
+
+/* ============================================================
+   8. PESTAÑA CONFIGURACIÓN
+   ============================================================ */
+var EJEMPLO_ALUMNOS = [
+  ['Ana Pérez','2A'],['Luis Hernández','1B'],['María González','3C'],['Carlos Ramírez','1A'],
+  ['Sofía Martínez','2B'],['Diego López','3A'],['Valeria Torres','1C'],['Jorge Flores','2C'],
+  ['Camila Ruiz','3B'],['Mateo Castillo','1A'],['Fernanda Ortiz','2A'],['Emilio Vargas','3A'],
+  ['Daniela Morales','1B'],['Santiago Reyes','2B'],['Regina Jiménez','3C'],['Andrés Mendoza','1C']
+];
+
+function renderConfig() {
+  /* Grupos */
+  $('cfgGrupos').innerHTML = estado.grupos.length ? estado.grupos.map(function (g, i) {
+    return '<span class="chip">' + esc(g) + '<button type="button" data-accion="grupo-quitar" data-i="' + i +
+           '" aria-label="Quitar grupo ' + esc(g) + '">✕</button></span>';
+  }).join('') : '<p class="vacio">No hay grupos. Agrega al menos uno.</p>';
+
+  /* Umbral */
+  $('cfgUmbral').value = estado.umbral;
+
+  /* PIN */
+  var campo = 'type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"';
+  $('cfgPin').innerHTML = estado.pin
+    ? '<div class="pila">' +
+      '<label class="campo">PIN actual<input id="pinActual" class="pin-campo" ' + campo + '></label>' +
+      '<label class="campo">PIN nuevo (4 dígitos)<input id="pinNuevo" class="pin-campo" ' + campo + '></label>' +
+      '<button type="button" class="btn" data-accion="pin-cambiar">Cambiar PIN</button>' +
+      '<button type="button" class="btn peligro" data-accion="pin-quitar">Quitar PIN</button></div>' +
+      '<p class="nota">Para quitar el PIN escribe el PIN actual.</p>'
+    : '<div class="pila">' +
+      '<label class="campo">PIN nuevo (4 dígitos)<input id="pinNuevo" class="pin-campo" ' + campo + '></label>' +
+      '<label class="campo">Repite el PIN<input id="pinNuevo2" class="pin-campo" ' + campo + '></label>' +
+      '<button type="button" class="btn" data-accion="pin-crear">Crear PIN</button></div>' +
+      '<p class="nota">Sin PIN, cualquiera puede ver Reportes y Configuración.</p>';
+
+  /* Respaldo */
+  $('cfgRespaldo').textContent = 'Último respaldo: ' + (estado.ultimoRespaldo
+    ? fmtFecha(estado.ultimoRespaldo.slice(0, 10)) + ' ' + horaDe(estado.ultimoRespaldo) : 'nunca');
+}
+
+function agregarGrupo() {
+  var g = $('nuevoGrupo').value.replace(/\s+/g, ' ').trim();
+  if (!g) { toast('Escribe el nombre del grupo.', 'error'); return; }
+  if (estado.grupos.some(function (x) { return normalizar(x) === normalizar(g); })) { toast('Ese grupo ya existe.', 'aviso'); return; }
+  estado.grupos.push(g); guardar();
+  $('nuevoGrupo').value = '';
+  renderConfig(); renderGrupoSelect();
+  toast('Grupo agregado: ' + g, 'ok');
+}
+function quitarGrupo(i) {
+  var g = estado.grupos[i];
+  if (g === undefined) return;
+  estado.grupos.splice(i, 1); guardar();
+  renderConfig(); renderGrupoSelect();
+  toast('Grupo quitado: ' + g + '. Los registros existentes se conservan.', 'ok');
+}
+
+function pinCrear() {
+  var a = $('pinNuevo').value, b = $('pinNuevo2').value;
+  if (!/^\d{4}$/.test(a)) { toast('El PIN debe tener exactamente 4 dígitos.', 'error'); return; }
+  if (a !== b) { toast('Los PIN no coinciden.', 'error'); return; }
+  estado.pin = hashPin(a); guardar();
+  desbloqueada = 'config'; ultimaActividad = Date.now();
+  renderConfig();
+  toast('PIN creado. Se pedirá al entrar a Reportes y Configuración.', 'ok');
+}
+function pinCambiar() {
+  if (hashPin($('pinActual').value) !== estado.pin) { toast('El PIN actual es incorrecto.', 'error'); return; }
+  var n = $('pinNuevo').value;
+  if (!/^\d{4}$/.test(n)) { toast('El PIN nuevo debe tener exactamente 4 dígitos.', 'error'); return; }
+  estado.pin = hashPin(n); guardar(); renderConfig();
+  toast('PIN cambiado.', 'ok');
+}
+function pinQuitar() {
+  if (hashPin($('pinActual').value) !== estado.pin) { toast('Escribe el PIN actual para quitarlo.', 'error'); return; }
+  estado.pin = null; guardar(); renderConfig();
+  toast('PIN eliminado.', 'ok');
+}
+
+async function exportarRespaldo() {
+  var datos = { app: 'ControlBano', schema: ESQUEMA, exportadoEn: fmtLocal(new Date()),
+                grupos: estado.grupos, umbral: estado.umbral, registros: estado.registros };
+  var ok = await entregarArchivo('respaldo-control-bano-' + hoy() + '.json', JSON.stringify(datos, null, 2), 'application/json');
+  if (ok) {
+    estado.ultimoRespaldo = fmtLocal(new Date()); guardar();
+    renderConfig(); renderAvisoRespaldo();
+    toast('Respaldo exportado.', 'ok');
+  }
+}
+
+function importarArchivo(e) {
+  var entrada = e.target, f = entrada.files && entrada.files[0];
+  if (!f) return;
+  var lector = new FileReader();
+  lector.onerror = function () { entrada.value = ''; toast('No se pudo leer el archivo.', 'error'); };
+  lector.onload = async function () {
+    var texto = lector.result; entrada.value = '';
+    var r;
+    try { r = sanear(JSON.parse(texto), true); }
+    catch (err) { toast('El archivo no es un respaldo válido.', 'error'); return; }
+    var ok = await dialogo({
+      titulo: 'Importar respaldo',
+      texto: 'Se reemplazarán los ' + estado.registros.length + ' registros actuales por los ' + r.estado.registros.length +
+             ' del respaldo' + (r.descartados ? ' (' + r.descartados + ' registros inválidos se omitirán)' : '') +
+             '. El PIN actual se conserva. ¿Continuar?',
+      aceptar: 'Reemplazar datos', peligro: true
+    });
+    if (!ok) return;
+    r.estado.pin = estado.pin;
+    r.estado.ultimoRespaldo = fmtLocal(new Date());
+    estado = r.estado; guardar();
+    renderTodo();
+    toast('Respaldo importado.', 'ok');
+  };
+  lector.readAsText(f);
+}
+
+function cargarEjemplos() {
+  estado.registros = estado.registros.filter(function (r) { return !r.ejemplo; });
+  var h = hoy(), lun = lunesDe(h), pool = [];
+  for (var i = 0; i < 5; i++) { var d = sumarDias(lun, i); if (d <= h) pool.push(d); }
+  var ahora = new Date(), minAhora = ahora.getHours() * 60 + ahora.getMinutes();
+  var semilla = 20260;
+  function rnd() { semilla = (Math.imul(semilla, 1664525) + 1013904223) >>> 0; return semilla / 4294967296; }
+  var creados = 0, intentos = 0;
+  while (creados < 40 && intentos < 400) {
+    intentos++;
+    var dia = pool[Math.floor(rnd() * pool.length)];
+    var al = EJEMPLO_ALUMNOS[Math.floor(rnd() * rnd() * EJEMPLO_ALUMNOS.length)];
+    var esHoy = dia === h;
+    var tope = esHoy ? Math.max(10, minAhora - 30) : 810;     /* hasta 13:30 */
+    var base = Math.min(450, tope - 5);                        /* desde 7:30 */
+    var inicio = base + Math.floor(rnd() * (tope - base));
+    var p = dia.split('-').map(Number);
+    var sal = new Date(p[0], p[1] - 1, p[2], Math.floor(inicio / 60), inicio % 60, Math.floor(rnd() * 60));
+    var dur = rnd() < 0.15 ? 12 + Math.floor(rnd() * 14) : 2 + Math.floor(rnd() * 9);
+    var sinRegreso = !esHoy && rnd() < 0.07;
+    var llegada = null;
+    if (!sinRegreso) {
+      var ll = new Date(sal.getTime() + dur * 60000 + Math.floor(rnd() * 60) * 1000);
+      if (ll > ahora) continue;
+      llegada = fmtLocal(ll);
+    }
+    estado.registros.push({ id: nuevoId(), nombre: al[0], grupo: al[1], salida: fmtLocal(sal),
+                            llegada: llegada, cerradoSinLlegada: sinRegreso, ejemplo: true });
+    creados++;
+  }
+  guardar(); renderTodo();
+  toast('Se cargaron ' + creados + ' registros de ejemplo.', 'ok');
+}
+
+async function quitarEjemplos() {
+  var n = estado.registros.filter(function (r) { return r.ejemplo; }).length;
+  if (!n) { toast('No hay datos de ejemplo.', 'aviso'); return; }
+  var ok = await dialogo({ titulo: 'Quitar datos de ejemplo', texto: 'Se eliminarán ' + n + ' registros de ejemplo. Tus registros reales no se tocan.', aceptar: 'Quitar' });
+  if (!ok) return;
+  estado.registros = estado.registros.filter(function (r) { return !r.ejemplo; });
+  guardar(); renderTodo();
+  toast('Datos de ejemplo eliminados.', 'ok');
+}
+
+async function borrarTodo() {
+  var a = await dialogo({ titulo: 'Borrar todos los datos', texto: 'Se eliminarán todos los registros, los grupos, el PIN y la configuración de este iPad. No se puede deshacer. ¿Quieres continuar?', aceptar: 'Continuar', peligro: true });
+  if (!a) return;
+  var b = await dialogo({ titulo: 'Confirmación final', texto: 'Escribe la palabra BORRAR (en mayúsculas) para confirmar.', entrada: true, aceptar: 'Borrar todo', peligro: true });
+  if (b === null) return;
+  if (b.trim() !== 'BORRAR') { toast('No se borró nada: la palabra no coincide.', 'aviso'); return; }
+  estado = nuevoEstado(); desbloqueada = null;
+  guardar(); renderTodo();
+  toast('Todos los datos fueron borrados.', 'ok');
+}
+
+function renderTodo() {
+  renderGrupoSelect();
+  renderRegistro();
+  renderConfig();
+  renderReportes();
+}
+
+/* ============================================================
+   9. EVENTOS E INICIO
+   ============================================================ */
+function actualizarFechaEncabezado() {
+  $('fechaHoy').textContent = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+function enlazarEventos() {
+  /* Pestañas */
+  document.querySelectorAll('.tabbar button').forEach(function (b) {
+    b.addEventListener('click', function () { irA(b.dataset.tab); });
+  });
+
+  /* Registro */
+  $('btnSalida').addEventListener('click', accionSalida);
+  $('btnLlegada').addEventListener('click', accionLlegada);
+  $('nombre').addEventListener('blur', function () { $('nombre').value = limpiarNombre($('nombre').value); });
+  $('tab-registro').addEventListener('click', clickRegistro);
+
+  /* PIN al entrar a secciones protegidas */
+  $('pinEntrada').addEventListener('input', function (e) {
+    var i = e.target;
+    i.value = i.value.replace(/\D/g, '').slice(0, 4);
+    if (i.value.length === 4) {
+      if (hashPin(i.value) === estado.pin) {
+        desbloqueada = pestana; ultimaActividad = Date.now();
+        i.value = ''; actualizarPestanas();
+      } else {
+        $('pinMsg').textContent = 'PIN incorrecto. Intenta de nuevo.';
+        i.value = '';
+      }
+    } else { $('pinMsg').textContent = ''; }
+  });
+
+  /* Reportes */
+  $('tab-reportes').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.modo) {
+      if (b.dataset.modo === 'semanal') rep.semana = lunesDe(rep.fecha || hoy());
+      rep.modo = b.dataset.modo; renderReportes(); return;
+    }
+    switch (b.dataset.accion) {
+      case 'ant': rep.semana = sumarDias(rep.semana, -7); renderReportes(); break;
+      case 'sig': rep.semana = sumarDias(rep.semana, 7); renderReportes(); break;
+      case 'exp-detalle': exportarDetalle(); break;
+      case 'exp-alumno': exportarAlumnos(); break;
+      case 'imprimir': renderReportes(); window.print(); break;
+    }
+  });
+  $('repFecha').addEventListener('change', function (e) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) rep.fecha = e.target.value;
+    renderReportes();
+  });
+  $('repGrupo').addEventListener('change', function (e) { rep.grupo = e.target.value; rep.alumno = ''; renderReportes(); });
+  $('repAlumno').addEventListener('change', function (e) { rep.alumno = e.target.value; renderReportes(); });
+
+  /* Configuración */
+  $('tab-config').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-accion]');
+    if (!b) return;
+    switch (b.dataset.accion) {
+      case 'grupo-agregar': agregarGrupo(); break;
+      case 'grupo-quitar': quitarGrupo(parseInt(b.dataset.i, 10)); break;
+      case 'pin-crear': pinCrear(); break;
+      case 'pin-cambiar': pinCambiar(); break;
+      case 'pin-quitar': pinQuitar(); break;
+      case 'respaldo-exp': exportarRespaldo(); break;
+      case 'respaldo-imp': $('archivoRespaldo').click(); break;
+      case 'ejemplo-cargar': cargarEjemplos(); break;
+      case 'ejemplo-quitar': quitarEjemplos(); break;
+      case 'borrar-todo': borrarTodo(); break;
+    }
+  });
+  $('tab-config').addEventListener('input', function (e) {
+    if (e.target.classList.contains('pin-campo')) e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+  });
+  $('cfgUmbral').addEventListener('change', function (e) {
+    var v = parseInt(e.target.value, 10);
+    if (!isFinite(v) || v < 1 || v > 240) { toast('El umbral debe estar entre 1 y 240 minutos.', 'error'); e.target.value = estado.umbral; return; }
+    estado.umbral = v; guardar();
+    toast('Umbral guardado: ' + v + ' min.', 'ok');
+  });
+  $('archivoRespaldo').addEventListener('change', importarArchivo);
+
+  /* Inactividad: se reinicia con cualquier toque o tecla */
+  ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(function (ev) {
+    document.addEventListener(ev, function () { ultimaActividad = Date.now(); }, { passive: true, capture: true });
+  });
+  setInterval(verificarInactividad, 5000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { verificarInactividad(); actualizarFechaEncabezado(); if (pestana === 'registro') renderRegistro(); }
+  });
+
+  /* Cada 30 s: actualiza minutos transcurridos y alertas */
+  setInterval(function () {
+    actualizarFechaEncabezado();
+    if (pestana === 'registro') { renderListas(); renderAvisoRespaldo(); }
+  }, 30000);
+}
+
+function iniciar() {
+  generarIcono();
+  estado = cargar();
+  guardar();                 /* guarda y comprueba que localStorage funcione */
+  if (!almacenOk) avisoAlmacen(true);
+  pedirPersistencia();
+  rep.fecha = hoy(); rep.semana = lunesDe(hoy());
+  actualizarFechaEncabezado();
+  enlazarEventos();
+  renderGrupoSelect();
+  actualizarPestanas();
+}
+
+iniciar();
+
+})();
+</script>
+</body>
+</html>
