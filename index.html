@@ -107,6 +107,13 @@ input:focus,select:focus{ outline:3px solid #93c5fd; border-color:var(--azul2); 
 .btn.grande{ min-height:76px; font-size:26px; }
 .btn.chico{ min-height:48px; padding:0 16px; font-size:16px; }
 .botones-grandes{ display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px; }
+.etq-destino{ font-weight:700; margin:18px 0 8px; }
+.etq-destino span{ font-weight:400; color:var(--suave); font-size:15px; margin-left:6px; }
+.destinos{ display:flex; flex-wrap:wrap; gap:12px; }
+.destinos .btn{ flex:1 1 170px; min-height:72px; padding:8px 14px; font-size:21px; line-height:1.15; }
+.llegada-ancha{ display:block; width:100%; margin-top:16px; }
+@media (max-width:900px){ .destinos .btn{ flex-basis:calc(33.333% - 8px); } }
+@media (max-width:560px){ .destinos .btn{ flex-basis:100%; min-height:64px; } }
 .acciones{ display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
 
 /* Mensajes */
@@ -124,7 +131,7 @@ input:focus,select:focus{ outline:3px solid #93c5fd; border-color:var(--azul2); 
 .toast.ok{ background:#166534; } .toast.error{ background:var(--rojo); } .toast.aviso{ background:#92400e; }
 
 /* Tablas */
-.tabla-wrap{ overflow-x:auto; }
+.tabla-wrap{ overflow-x:auto; position:relative; }
 table{ width:100%; border-collapse:collapse; }
 th,td{ padding:12px 10px; text-align:left; border-bottom:1px solid #e2e8f0; vertical-align:middle; }
 th{ font-size:15px; color:var(--suave); }
@@ -156,6 +163,7 @@ td.acc .btn + .btn{ margin-left:8px; }
 .chips{ display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
 .chip{ display:inline-flex; align-items:center; gap:4px; background:#e0e7ff; border-radius:999px; padding:0 4px 0 18px; font-weight:800; min-height:48px; }
 .chip button{ min-width:48px; min-height:48px; border:0; background:none; font-size:20px; color:var(--rojo); font-weight:800; }
+.chip button.edit{ color:var(--azul2); font-size:19px; }
 .pila{ display:flex; flex-direction:column; gap:12px; max-width:360px; }
 
 /* Ventana modal propia (confirmaciones) */
@@ -215,10 +223,9 @@ td.acc .btn + .btn{ margin-left:8px; }
           <select id="grupo"></select>
         </label>
       </div>
-      <div class="botones-grandes">
-        <button id="btnSalida" class="btn grande salida" type="button">Pedir baño</button>
-        <button id="btnLlegada" class="btn grande llegada" type="button">Llegada</button>
-      </div>
+      <p class="etq-destino">Pedir salida: ¿a dónde va? <span>Toca el destino para agregarlo a la lista de espera</span></p>
+      <div id="botonesDestino" class="destinos"></div>
+      <button id="btnLlegada" class="btn grande llegada llegada-ancha" type="button">Llegada</button>
       <p id="msgRegistro" class="mensaje" role="status" aria-live="polite"></p>
     </div>
     <datalist id="listaNombres"></datalist>
@@ -269,6 +276,9 @@ td.acc .btn + .btn{ margin-left:8px; }
         <label class="campo">Grupo
           <select id="repGrupo"></select>
         </label>
+        <label class="campo">Destino
+          <select id="repDestino"></select>
+        </label>
         <label class="campo">Alumno
           <select id="repAlumno"></select>
         </label>
@@ -306,6 +316,17 @@ td.acc .btn + .btn{ margin-left:8px; }
     </div>
 
     <div class="tarjeta">
+      <h3>Destinos de salida</h3>
+      <div id="cfgMotivos" class="chips"></div>
+      <div class="fila">
+        <input id="nuevoMotivo" type="text" maxlength="30" placeholder="Ej. Biblioteca" autocomplete="off"
+               autocorrect="off" autocapitalize="sentences" spellcheck="false" aria-label="Nuevo destino">
+        <button type="button" class="btn" data-accion="motivo-agregar">Agregar destino</button>
+      </div>
+      <p class="nota">Son los botones de «¿a dónde va?» en Registro (por ejemplo Baño, Enfermería, Papel, Requerido por maestro o Disciplina). Cambiar el nombre (✎) también actualiza los registros anteriores; quitar un destino no borra los registros existentes.</p>
+    </div>
+
+    <div class="tarjeta">
       <h3>Lista de espera</h3>
       <label class="campo" style="max-width:300px">Alumnos fuera a la vez
         <input id="cfgLimite" type="number" inputmode="numeric" min="1" max="10" step="1">
@@ -334,7 +355,7 @@ td.acc .btn + .btn{ margin-left:8px; }
         <button type="button" class="btn sec" data-accion="respaldo-imp">Importar respaldo</button>
         <input type="file" id="archivoRespaldo" accept=".json,application/json" hidden>
       </div>
-      <p class="nota">El respaldo incluye registros, grupos, límite y umbral; no incluye el PIN ni la lista de espera.</p>
+      <p class="nota">El respaldo incluye registros, grupos, destinos, límite y umbral; no incluye el PIN ni la lista de espera.</p>
     </div>
 
     <div class="tarjeta">
@@ -393,10 +414,14 @@ td.acc .btn + .btn{ margin-left:8px; }
    local del iPad. El día de un registro es el de su salida.
    ============================================================ */
 var CLAVE = 'controlBano.datos';
-var ESQUEMA = 2;
+var ESQUEMA = 3;
 var GRUPOS_BASE = ['1A','1B','1C','2A','2B','2C','3A','3B','3C'];
 var UMBRAL_BASE = 10;
 var LIMITE_BASE = 1;          /* alumnos fuera a la vez */
+var MOTIVO_BASE = 'Baño';     /* destino de los registros anteriores a los destinos */
+var MOTIVOS_BASE = ['Baño', 'Enfermería', 'Papel', 'Requerido por maestro', 'Disciplina'];
+var MAX_MOTIVOS = 12;
+var MAX_LARGO_MOTIVO = 30;
 var MS_INACTIVIDAD = 2 * 60 * 1000;
 var DIAS_SEM = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 var RE_FECHA_HORA = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})$/;
@@ -460,6 +485,11 @@ function capitalizar(s) {
   return s.toLocaleLowerCase('es-MX').replace(/(^|\s)(\S)/g, function (m, a, b) { return a + b.toLocaleUpperCase('es-MX'); });
 }
 function limpiarNombre(s) { return capitalizar(String(s).replace(/\s+/g, ' ').trim()); }
+/* Destino: sin espacios sobrantes, con la primera letra en mayúscula y longitud limitada */
+function limpiarMotivo(s) {
+  s = String(s).replace(/\s+/g, ' ').trim().slice(0, MAX_LARGO_MOTIVO).trim();
+  return s ? s.charAt(0).toLocaleUpperCase('es-MX') + s.slice(1) : '';
+}
 /* Mismo nombre normalizado + mismo grupo = misma persona */
 function clave(nombre, grupo) { return normalizar(nombre) + '|' + normalizar(grupo); }
 var contadorId = 0;
@@ -482,7 +512,7 @@ var almacenOk = true;
 
 function nuevoEstado() {
   return { schema: ESQUEMA, creado: fmtLocal(new Date()), grupos: GRUPOS_BASE.slice(), umbral: UMBRAL_BASE,
-           limite: LIMITE_BASE, pin: null, ultimoRespaldo: null, registros: [], cola: [] };
+           limite: LIMITE_BASE, motivos: MOTIVOS_BASE.slice(), pin: null, ultimoRespaldo: null, registros: [], cola: [] };
 }
 
 /* Valida y limpia un objeto de datos (carga local o respaldo importado) */
@@ -490,6 +520,26 @@ function sanear(d, estricto) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('Archivo no válido');
   if (estricto && !Array.isArray(d.registros)) throw new Error('No contiene registros');
   var base = nuevoEstado(), ids = {}, descartados = 0, registros = [], cola = [];
+
+  /* Destinos de salida. Se definen primero para unificar su escritura en registros y lista de espera */
+  var motivos = [];
+  if (Array.isArray(d.motivos)) {
+    d.motivos.forEach(function (m) {
+      if (typeof m !== 'string' || motivos.length >= MAX_MOTIVOS) return;
+      m = limpiarMotivo(m);
+      if (m && !motivos.some(function (h) { return normalizar(h) === normalizar(m); })) motivos.push(m);
+    });
+  }
+  var motivosEnArchivo = motivos.length > 0;
+  if (!motivos.length) motivos = base.motivos;
+  function motivoDe(x) {
+    var m = typeof x.motivo === 'string' ? limpiarMotivo(x.motivo) : '';
+    if (!m) m = MOTIVO_BASE;       /* datos anteriores a los destinos: eran salidas al baño */
+    var n = normalizar(m);
+    for (var i = 0; i < motivos.length; i++) { if (normalizar(motivos[i]) === n) return motivos[i]; }
+    return m;
+  }
+
   (Array.isArray(d.registros) ? d.registros : []).forEach(function (x) {
     if (!x || typeof x !== 'object') { descartados++; return; }
     var nombre = typeof x.nombre === 'string' ? x.nombre.replace(/\s+/g, ' ').trim() : '';
@@ -498,7 +548,7 @@ function sanear(d, estricto) {
     if (!nombre || !grupo || !fechaValida(x.salida) || !llegadaOk) { descartados++; return; }
     var id = (typeof x.id === 'string' && x.id && !ids[x.id]) ? x.id : nuevoId();
     ids[id] = true;
-    registros.push({ id: id, nombre: nombre, grupo: grupo, salida: x.salida,
+    registros.push({ id: id, nombre: nombre, grupo: grupo, motivo: motivoDe(x), salida: x.salida,
                      solicitado: fechaValida(x.solicitado) ? x.solicitado : null,
                      llegada: x.llegada || null,
                      cerradoSinLlegada: !!x.cerradoSinLlegada && !x.llegada, ejemplo: !!x.ejemplo });
@@ -510,7 +560,7 @@ function sanear(d, estricto) {
     if (!nombre || !grupo || !fechaValida(x.solicitado)) return;
     var id = (typeof x.id === 'string' && x.id && !ids[x.id]) ? x.id : nuevoId();
     ids[id] = true;
-    cola.push({ id: id, nombre: nombre, grupo: grupo, solicitado: x.solicitado });
+    cola.push({ id: id, nombre: nombre, grupo: grupo, motivo: motivoDe(x), solicitado: x.solicitado });
   });
   cola.sort(porSolicitadoAsc);
   var grupos = base.grupos;
@@ -528,12 +578,13 @@ function sanear(d, estricto) {
     estado: {
       schema: ESQUEMA,
       creado: fechaValida(d.creado) ? d.creado : base.creado,
-      grupos: grupos, umbral: umbral, limite: limite,
+      grupos: grupos, umbral: umbral, limite: limite, motivos: motivos,
       pin: (typeof d.pin === 'string' && /^\d+$/.test(d.pin)) ? d.pin : null,
       ultimoRespaldo: fechaValida(d.ultimoRespaldo) ? d.ultimoRespaldo : null,
       registros: registros, cola: cola
     },
-    descartados: descartados
+    descartados: descartados,
+    motivosEnArchivo: motivosEnArchivo
   };
 }
 
@@ -609,11 +660,13 @@ function dialogo(o) {
     $('modalTitulo').textContent = o.titulo || '';
     $('modalTexto').textContent = o.texto || '';
     var ent = $('modalEntrada'), ac = $('modalAceptar'), ca = $('modalCancelar');
-    ent.hidden = !o.entrada; ent.value = '';
+    ent.hidden = !o.entrada; ent.value = o.valor || '';
+    ent.setAttribute('autocapitalize', o.autocap || 'characters');
+    if (o.max) ent.maxLength = o.max; else ent.removeAttribute('maxlength');
     ac.textContent = o.aceptar || 'Aceptar';
     ac.className = 'btn' + (o.peligro ? ' peligro' : '');
     $('modal').hidden = false;
-    if (o.entrada) ent.focus();
+    if (o.entrada) { ent.focus(); if (o.valor) ent.select(); }
     function cerrar(v) { $('modal').hidden = true; ac.onclick = null; ca.onclick = null; resolver(v); }
     ac.onclick = function () { cerrar(o.entrada ? ent.value : true); };
     ca.onclick = function () { cerrar(o.entrada ? null : false); };
@@ -793,10 +846,10 @@ function renderListas() {
     est.hidden = false;
     est.textContent = lleno
       ? 'Hay ' + fuera.length + ' alumno(s) fuera (límite: ' + estado.limite + '). Podrás permitir al siguiente cuando alguien regrese.'
-      : 'Hay lugar: puedes permitir la salida de ' + cola[0].nombre + ' (' + cola[0].grupo + ').';
+      : 'Hay lugar: puedes permitir la salida de ' + cola[0].nombre + ' (' + cola[0].grupo + ') · Destino: ' + cola[0].motivo + '.';
   } else { est.hidden = true; est.textContent = ''; }
   $('listaCola').innerHTML = cola.length ? tabla(
-    [['Lugar', true], ['Nombre'], ['Grupo'], ['Pidió'], ['Espera', true], ['<span class="sr">Acciones</span>']],
+    [['Lugar', true], ['Nombre'], ['Grupo'], ['Destino'], ['Pidió'], ['Espera', true], ['<span class="sr">Acciones</span>']],
     cola.map(function (c, i) {
       var primero = i === 0;
       var btnPermitir = primero
@@ -805,7 +858,7 @@ function renderListas() {
         : '';
       var btnCancelar = '<button type="button" class="btn sec peligro chico" data-accion="cancelar-espera" data-id="' + esc(c.id) + '">Cancelar</button>';
       return { c: (primero && !lleno) ? 'turno' : '', t: [
-        String(i + 1), esc(c.nombre), esc(c.grupo), horaDe(c.solicitado), minutosEnCola(c) + ' min',
+        String(i + 1), esc(c.nombre), esc(c.grupo), esc(c.motivo), horaDe(c.solicitado), minutosEnCola(c) + ' min',
         '<div class="acciones">' + btnPermitir + btnCancelar + '</div>'
       ]};
     })
@@ -814,11 +867,11 @@ function renderListas() {
   /* Fuera ahora */
   $('contFuera').textContent = fuera.length ? '(' + fuera.length + ')' : '';
   $('listaFuera').innerHTML = fuera.length ? tabla(
-    [['Nombre'], ['Grupo'], ['Salida'], ['Minutos', true], ['<span class="sr">Acciones</span>']],
+    [['Nombre'], ['Grupo'], ['Destino'], ['Salida'], ['Minutos', true], ['<span class="sr">Acciones</span>']],
     fuera.map(function (r) {
       var m = minutosFuera(r), alerta = m > umbral;
       return { c: alerta ? 'alerta' : '', t: [
-        esc(r.nombre), esc(r.grupo), horaDe(r.salida),
+        esc(r.nombre), esc(r.grupo), esc(r.motivo), horaDe(r.salida),
         m + ' min' + (alerta ? ' ⚠' : ''),
         '<button type="button" class="btn llegada chico" data-accion="llegada" data-id="' + esc(r.id) + '">Llegada</button>'
       ]};
@@ -828,10 +881,10 @@ function renderListas() {
   /* Días anteriores */
   $('tarjetaPrevias').hidden = !previas.length;
   $('listaPrevias').innerHTML = previas.length ? tabla(
-    [['Fecha'], ['Nombre'], ['Grupo'], ['Salida'], ['<span class="sr">Acciones</span>']],
+    [['Fecha'], ['Nombre'], ['Grupo'], ['Destino'], ['Salida'], ['<span class="sr">Acciones</span>']],
     previas.map(function (r) {
       return [
-        fmtFecha(diaDe(r)), esc(r.nombre), esc(r.grupo), horaDe(r.salida),
+        fmtFecha(diaDe(r)), esc(r.nombre), esc(r.grupo), esc(r.motivo), horaDe(r.salida),
         '<div class="acciones"><button type="button" class="btn llegada chico" data-accion="llegada" data-id="' + esc(r.id) + '">Llegada</button>' +
         '<button type="button" class="btn sec chico" data-accion="cerrar" data-id="' + esc(r.id) + '">Cerrar sin regreso</button></div>'
       ];
@@ -842,20 +895,28 @@ function renderListas() {
   var delDia = estado.registros.filter(function (r) { return diaDe(r) === h; })
     .sort(function (a, b) { return porSalidaAsc(b, a); });
   $('listaHoy').innerHTML = delDia.length ? tabla(
-    [['Nombre'], ['Grupo'], ['Salida'], ['Llegada'], ['Duración', true], ['<span class="sr">Acciones</span>']],
+    [['Nombre'], ['Grupo'], ['Destino'], ['Salida'], ['Llegada'], ['Duración', true], ['<span class="sr">Acciones</span>']],
     delDia.map(function (r) {
       var m = minutosDe(r);
       var ll = abierto(r) ? '<strong>Fuera</strong>' : esc(textoLlegada(r));
       return [
-        esc(r.nombre), esc(r.grupo), horaDe(r.salida), ll, m === null ? '—' : m + ' min',
+        esc(r.nombre), esc(r.grupo), esc(r.motivo), horaDe(r.salida), ll, m === null ? '—' : m + ' min',
         '<button type="button" class="btn peligro chico" data-accion="eliminar" data-id="' + esc(r.id) + '">Eliminar</button>'
       ];
     })
   ) : '<p class="vacio">Aún no hay registros hoy.</p>';
 }
 
+/* Botones de destino (uno por cada destino configurado) */
+function renderDestinos() {
+  $('botonesDestino').innerHTML = estado.motivos.map(function (m) {
+    return '<button type="button" class="btn salida" data-accion="pedir" data-motivo="' + esc(m) + '">' + esc(m) + '</button>';
+  }).join('');
+}
+
 function renderRegistro() {
   renderAvisoRespaldo();
+  renderDestinos();
   renderDatalist();
   renderListas();
 }
@@ -865,28 +926,30 @@ function leerFormulario() {
 }
 function limpiarFormulario() { $('nombre').value = ''; $('grupo').value = ''; }
 
-/* "Pedir baño": agrega al alumno al final de la lista de espera */
-function accionPedir() {
+/* Botón de destino: agrega al alumno, con ese destino, al final de la lista de espera */
+function accionPedir(motivoPedido) {
   var f = leerFormulario();
   if (!f.nombre) { msg('Escribe el nombre del alumno.', 'error'); $('nombre').focus(); return; }
   if (!f.grupo) { msg('Selecciona el grupo.', 'error'); return; }
+  var motivo = estado.motivos.filter(function (m) { return m === motivoPedido; })[0];
+  if (!motivo) { msg('Ese destino ya no existe. Elige otro.', 'error'); renderRegistro(); return; }
   var k = clave(f.nombre, f.grupo);
   var yaFuera = estado.registros.filter(function (r) { return abierto(r) && clave(r.nombre, r.grupo) === k; })[0];
   if (yaFuera) {
     var cuando = diaDe(yaFuera) === hoy() ? 'las ' + horaDe(yaFuera.salida) : 'las ' + horaDe(yaFuera.salida) + ' del ' + fmtFecha(diaDe(yaFuera));
-    msg(yaFuera.nombre + ' (' + yaFuera.grupo + ') ya tiene una salida abierta desde ' + cuando + '. Registra su llegada primero.', 'aviso');
+    msg(yaFuera.nombre + ' (' + yaFuera.grupo + ') ya tiene una salida abierta (' + yaFuera.motivo + ') desde ' + cuando + '. Registra su llegada primero.', 'aviso');
     return;
   }
   var pos = -1;
   estado.cola.forEach(function (c, i) { if (pos < 0 && clave(c.nombre, c.grupo) === k) pos = i; });
   if (pos >= 0) {
-    msg(estado.cola[pos].nombre + ' (' + estado.cola[pos].grupo + ') ya está en la lista de espera (lugar ' + (pos + 1) + ').', 'aviso');
+    msg(estado.cola[pos].nombre + ' (' + estado.cola[pos].grupo + ') ya está en la lista de espera (lugar ' + (pos + 1) + ', ' + estado.cola[pos].motivo + ').', 'aviso');
     return;
   }
-  estado.cola.push({ id: nuevoId(), nombre: f.nombre, grupo: f.grupo, solicitado: fmtLocal(new Date()) });
+  estado.cola.push({ id: nuevoId(), nombre: f.nombre, grupo: f.grupo, motivo: motivo, solicitado: fmtLocal(new Date()) });
   guardar();
   limpiarFormulario();
-  msg('Agregado a la lista de espera: ' + f.nombre + ' · ' + f.grupo + ' · lugar ' + estado.cola.length, 'ok');
+  msg('Agregado a la lista de espera: ' + f.nombre + ' · ' + f.grupo + ' · ' + motivo + ' · lugar ' + estado.cola.length, 'ok');
   renderRegistro();
 }
 
@@ -903,12 +966,12 @@ function permitirSalida(c) {
     toast(c.nombre + ' ya tiene una salida abierta.', 'aviso');
     return;
   }
-  var r = { id: nuevoId(), nombre: c.nombre, grupo: c.grupo, salida: fmtLocal(new Date()), solicitado: c.solicitado,
+  var r = { id: nuevoId(), nombre: c.nombre, grupo: c.grupo, motivo: c.motivo, salida: fmtLocal(new Date()), solicitado: c.solicitado,
             llegada: null, cerradoSinLlegada: false, ejemplo: false };
   estado.registros.push(r);
   estado.cola = estado.cola.filter(function (x) { return x.id !== c.id; });
   guardar();
-  msg('Salida permitida: ' + r.nombre + ' · ' + r.grupo + ' · ' + horaDe(r.salida), 'ok');
+  msg('Salida permitida: ' + r.nombre + ' · ' + r.grupo + ' · ' + r.motivo + ' · ' + horaDe(r.salida), 'ok');
   renderRegistro();
 }
 
@@ -916,7 +979,7 @@ function marcarLlegada(r) {
   r.llegada = fmtLocal(new Date());
   guardar();
   var sig = estado.cola.length ? ' · Siguiente en espera: ' + estado.cola[0].nombre + ' (' + estado.cola[0].grupo + ')' : '';
-  msg('Llegada registrada: ' + r.nombre + ' · ' + r.grupo + ' · ' + horaDe(r.llegada) + ' (' + minutosDe(r) + ' min)' + sig, 'ok');
+  msg('Llegada registrada: ' + r.nombre + ' · ' + r.grupo + ' · ' + r.motivo + ' · ' + horaDe(r.llegada) + ' (' + minutosDe(r) + ' min)' + sig, 'ok');
   renderRegistro();
 }
 
@@ -946,6 +1009,9 @@ async function clickRegistro(e) {
   var b = e.target.closest('button[data-accion]');
   if (!b) return;
   var accion = b.dataset.accion;
+
+  /* Botones de destino */
+  if (accion === 'pedir') { accionPedir(b.dataset.motivo); return; }
 
   /* Acciones de la lista de espera */
   if (accion === 'vaciar-cola') {
@@ -990,7 +1056,7 @@ async function clickRegistro(e) {
 /* ============================================================
    7. PESTAÑA REPORTES
    ============================================================ */
-var rep = { modo: 'diario', fecha: '', semana: '', grupo: '', alumno: '' };
+var rep = { modo: 'diario', fecha: '', semana: '', grupo: '', destino: '', alumno: '' };
 
 function diasDelPeriodo() {
   if (rep.modo === 'diario') return [rep.fecha];
@@ -1011,19 +1077,31 @@ function gruposConocidos() {
   return estado.grupos.concat(extra);
 }
 
+/* Destinos configurados + destinos que aparecen en registros (aunque ya se hayan quitado) */
+function motivosConocidos() {
+  var vistos = {}, extra = [];
+  estado.motivos.forEach(function (m) { vistos[m] = true; });
+  estado.registros.forEach(function (r) { if (!vistos[r.motivo]) { vistos[r.motivo] = true; extra.push(r.motivo); } });
+  extra.sort(function (a, b) { return a.localeCompare(b, 'es'); });
+  return estado.motivos.concat(extra);
+}
+
 function calcularReporte() {
   var dias = diasDelPeriodo(), set = {};
   dias.forEach(function (d) { set[d] = true; });
   var enPeriodo = estado.registros.filter(function (r) { return set[diaDe(r)]; });
   var grupos = gruposConocidos();
   if (rep.grupo && grupos.indexOf(rep.grupo) < 0) rep.grupo = '';
+  var motivos = motivosConocidos();
+  if (rep.destino && motivos.indexOf(rep.destino) < 0) rep.destino = '';
   var delGrupo = rep.grupo ? enPeriodo.filter(function (r) { return r.grupo === rep.grupo; }) : enPeriodo;
+  if (rep.destino) delGrupo = delGrupo.filter(function (r) { return r.motivo === rep.destino; });
   var alumnos = {};
   delGrupo.slice().sort(porSalidaAsc).forEach(function (r) { alumnos[clave(r.nombre, r.grupo)] = { nombre: r.nombre, grupo: r.grupo }; });
   if (rep.alumno && !alumnos[rep.alumno]) rep.alumno = '';
   var lista = (rep.alumno ? delGrupo.filter(function (r) { return clave(r.nombre, r.grupo) === rep.alumno; }) : delGrupo)
     .slice().sort(porSalidaAsc);
-  return { dias: dias, grupos: grupos, alumnos: alumnos, lista: lista };
+  return { dias: dias, grupos: grupos, motivos: motivos, alumnos: alumnos, lista: lista };
 }
 
 /* Totales de una lista. Sin regreso: cuenta como salida pero no suma minutos ni promedio */
@@ -1065,6 +1143,9 @@ function renderReportes() {
   $('repGrupo').innerHTML = '<option value="">Todos</option>' + c.grupos.map(function (g) {
     return '<option value="' + esc(g) + '"' + (g === rep.grupo ? ' selected' : '') + '>' + esc(g) + '</option>';
   }).join('');
+  $('repDestino').innerHTML = '<option value="">Todos</option>' + c.motivos.map(function (m) {
+    return '<option value="' + esc(m) + '"' + (m === rep.destino ? ' selected' : '') + '>' + esc(m) + '</option>';
+  }).join('');
   var claves = Object.keys(c.alumnos).sort(function (a, b) { return c.alumnos[a].nombre.localeCompare(c.alumnos[b].nombre, 'es'); });
   $('repAlumno').innerHTML = '<option value="">Todos</option>' + claves.map(function (k) {
     var a = c.alumnos[k], et = rep.grupo ? a.nombre : a.nombre + ' (' + a.grupo + ')';
@@ -1076,7 +1157,7 @@ function renderReportes() {
   $('encabezadoTexto').innerHTML =
     '<h1>Control Baño · Reporte ' + (rep.modo === 'diario' ? 'diario' : 'semanal') + '</h1>' +
     '<p><strong>Periodo:</strong> ' + esc(etiquetaPeriodo()) + '</p>' +
-    '<p><strong>Filtros:</strong> Grupo: ' + esc(rep.grupo || 'Todos') + ' · Alumno: ' + esc(textoAlumno) + '</p>' +
+    '<p><strong>Filtros:</strong> Grupo: ' + esc(rep.grupo || 'Todos') + ' · Destino: ' + esc(rep.destino || 'Todos') + ' · Alumno: ' + esc(textoAlumno) + '</p>' +
     '<p><strong>Impreso:</strong> ' + esc(fmtFecha(hoy()) + ' ' + horaDe(fmtLocal(new Date()))) + '</p>';
 
   /* Resultados */
@@ -1106,6 +1187,17 @@ function renderReportes() {
   h += '<div class="tarjeta"><h3>Por grupo</h3>' +
     tabla([['Grupo'], ['Salidas', true], ['Alumnos distintos', true], ['Minutos totales', true], ['Promedio (min)', true]], filasG) + '</div>';
 
+  /* Por destino */
+  var filasM = [];
+  c.motivos.forEach(function (m) {
+    var l = c.lista.filter(function (r) { return r.motivo === m; });
+    if (!l.length) return;
+    var s = resumen(l);
+    filasM.push([esc(m), fmtNum(s.salidas), fmtNum(s.alumnos), fmtNum(s.minutos), fmtNum(s.promedio)]);
+  });
+  h += '<div class="tarjeta"><h3>Por destino</h3>' +
+    tabla([['Destino'], ['Salidas', true], ['Alumnos distintos', true], ['Minutos totales', true], ['Promedio (min)', true]], filasM) + '</div>';
+
   /* Por alumno */
   h += '<div class="tarjeta"><h3>Por alumno</h3>' +
     tabla([['Nombre'], ['Grupo'], ['Salidas', true], ['Minutos totales', true], ['Promedio (min)', true]],
@@ -1124,10 +1216,10 @@ function renderReportes() {
 
   /* Detalle */
   h += '<div class="tarjeta"><h3>Detalle</h3>' +
-    tabla([['Fecha'], ['Nombre'], ['Grupo'], ['Pidió'], ['Salida'], ['Llegada'], ['Espera', true], ['Duración', true]],
+    tabla([['Fecha'], ['Nombre'], ['Grupo'], ['Destino'], ['Pidió'], ['Salida'], ['Llegada'], ['Espera', true], ['Duración', true]],
       c.lista.map(function (r) {
         var m = minutosDe(r), e = minutosEsperaReg(r);
-        return [fmtFecha(diaDe(r)), esc(r.nombre), esc(r.grupo), r.solicitado ? horaDe(r.solicitado) : '—',
+        return [fmtFecha(diaDe(r)), esc(r.nombre), esc(r.grupo), esc(r.motivo), r.solicitado ? horaDe(r.solicitado) : '—',
                 horaDe(r.salida), esc(textoLlegada(r)), e === null ? '—' : e + ' min', m === null ? '—' : m + ' min'];
       })) + '</div>';
 
@@ -1139,10 +1231,10 @@ function nombrePeriodoArchivo() { return rep.modo === 'diario' ? 'diario-' + rep
 function exportarDetalle() {
   var c = calcularReporte();
   if (!c.lista.length) { toast('No hay registros para exportar en este periodo.', 'aviso'); return; }
-  var filas = [['Fecha', 'Nombre', 'Grupo', 'Pidió', 'Salida', 'Llegada', 'Espera (min)', 'Duración (min)']];
+  var filas = [['Fecha', 'Nombre', 'Grupo', 'Destino', 'Pidió', 'Salida', 'Llegada', 'Espera (min)', 'Duración (min)']];
   c.lista.forEach(function (r) {
     var m = minutosDe(r), e = minutosEsperaReg(r);
-    filas.push([diaDe(r), r.nombre, r.grupo, r.solicitado ? horaDe(r.solicitado) : '', horaDe(r.salida),
+    filas.push([diaDe(r), r.nombre, r.grupo, r.motivo, r.solicitado ? horaDe(r.solicitado) : '', horaDe(r.salida),
                 textoLlegada(r), e === null ? '' : e, m === null ? '' : m]);
   });
   entregarArchivo('detalle-bano-' + nombrePeriodoArchivo() + '.csv', csv(filas), 'text/csv;charset=utf-8');
@@ -1174,6 +1266,13 @@ function renderConfig() {
     return '<span class="chip">' + esc(g) + '<button type="button" data-accion="grupo-quitar" data-i="' + i +
            '" aria-label="Quitar grupo ' + esc(g) + '">✕</button></span>';
   }).join('') : '<p class="vacio">No hay grupos. Agrega al menos uno.</p>';
+
+  /* Destinos de salida */
+  $('cfgMotivos').innerHTML = estado.motivos.map(function (m, i) {
+    return '<span class="chip">' + esc(m) +
+           '<button type="button" class="edit" data-accion="motivo-editar" data-i="' + i + '" aria-label="Cambiar nombre de ' + esc(m) + '">✎</button>' +
+           '<button type="button" data-accion="motivo-quitar" data-i="' + i + '" aria-label="Quitar destino ' + esc(m) + '">✕</button></span>';
+  }).join('');
 
   /* Límite de alumnos fuera a la vez y umbral */
   $('cfgLimite').value = estado.limite;
@@ -1216,6 +1315,48 @@ function quitarGrupo(i) {
   toast('Grupo quitado: ' + g + '. Los registros existentes se conservan.', 'ok');
 }
 
+function agregarMotivo() {
+  var m = limpiarMotivo($('nuevoMotivo').value);
+  if (!m) { toast('Escribe el nombre del destino.', 'error'); return; }
+  if (estado.motivos.some(function (x) { return normalizar(x) === normalizar(m); })) { toast('Ese destino ya existe.', 'aviso'); return; }
+  if (estado.motivos.length >= MAX_MOTIVOS) { toast('Máximo ' + MAX_MOTIVOS + ' destinos. Quita alguno para agregar otro.', 'aviso'); return; }
+  estado.motivos.push(m); guardar();
+  $('nuevoMotivo').value = '';
+  renderConfig(); renderDestinos();
+  toast('Destino agregado: ' + m, 'ok');
+}
+function quitarMotivo(i) {
+  var m = estado.motivos[i];
+  if (m === undefined) return;
+  if (estado.motivos.length <= 1) { toast('Debe quedar al menos un destino.', 'aviso'); return; }
+  estado.motivos.splice(i, 1); guardar();
+  renderConfig(); renderDestinos();
+  toast('Destino quitado: ' + m + '. Los registros existentes se conservan.', 'ok');
+}
+async function renombrarMotivo(i) {
+  var viejo = estado.motivos[i];
+  if (viejo === undefined) return;
+  var nuevo = await dialogo({
+    titulo: 'Cambiar nombre del destino',
+    texto: 'Escribe el nuevo nombre para «' + viejo + '». Los registros anteriores con este destino también se actualizarán.',
+    entrada: true, valor: viejo, autocap: 'sentences', max: MAX_LARGO_MOTIVO, aceptar: 'Guardar'
+  });
+  if (nuevo === null) return;
+  nuevo = limpiarMotivo(nuevo);
+  if (!nuevo) { toast('El nombre no puede quedar vacío.', 'error'); return; }
+  if (nuevo === viejo) return;
+  if (estado.motivos.some(function (x, j) { return j !== i && normalizar(x) === normalizar(nuevo); })) {
+    toast('Ya existe un destino con ese nombre.', 'aviso'); return;
+  }
+  var nv = normalizar(viejo);
+  estado.registros.forEach(function (r) { if (normalizar(r.motivo) === nv) r.motivo = nuevo; });
+  estado.cola.forEach(function (c) { if (normalizar(c.motivo) === nv) c.motivo = nuevo; });
+  if (rep.destino && normalizar(rep.destino) === nv) rep.destino = nuevo;
+  estado.motivos[i] = nuevo; guardar();
+  renderConfig(); renderDestinos();
+  toast('Destino renombrado: ' + viejo + ' → ' + nuevo, 'ok');
+}
+
 function pinCrear() {
   var a = $('pinNuevo').value, b = $('pinNuevo2').value;
   if (!/^\d{4}$/.test(a)) { toast('El PIN debe tener exactamente 4 dígitos.', 'error'); return; }
@@ -1240,7 +1381,7 @@ function pinQuitar() {
 
 async function exportarRespaldo() {
   var datos = { app: 'ControlBano', schema: ESQUEMA, exportadoEn: fmtLocal(new Date()),
-                grupos: estado.grupos, umbral: estado.umbral, limite: estado.limite, registros: estado.registros };
+                grupos: estado.grupos, motivos: estado.motivos, umbral: estado.umbral, limite: estado.limite, registros: estado.registros };
   var ok = await entregarArchivo('respaldo-control-bano-' + hoy() + '.json', JSON.stringify(datos, null, 2), 'application/json');
   if (ok) {
     estado.ultimoRespaldo = fmtLocal(new Date()); guardar();
@@ -1267,6 +1408,7 @@ function importarArchivo(e) {
       aceptar: 'Reemplazar datos', peligro: true
     });
     if (!ok) return;
+    if (!r.motivosEnArchivo) r.estado.motivos = estado.motivos;   /* respaldo anterior a los destinos: se conservan los actuales */
     r.estado.pin = estado.pin;
     r.estado.cola = estado.cola;
     r.estado.ultimoRespaldo = fmtLocal(new Date());
@@ -1305,7 +1447,9 @@ function cargarEjemplos() {
       llegada = fmtLocal(ll);
     }
     var solic = fmtLocal(new Date(sal.getTime() - espera * 60000));
-    estado.registros.push({ id: nuevoId(), nombre: al[0], grupo: al[1], salida: fmtLocal(sal), solicitado: solic,
+    var otros = estado.motivos.slice(1);
+    var mot = (rnd() < 0.78 || !otros.length) ? estado.motivos[0] : otros[Math.floor(rnd() * otros.length)];
+    estado.registros.push({ id: nuevoId(), nombre: al[0], grupo: al[1], motivo: mot, salida: fmtLocal(sal), solicitado: solic,
                             llegada: llegada, cerradoSinLlegada: sinRegreso, ejemplo: true });
     creados++;
   }
@@ -1355,7 +1499,6 @@ function enlazarEventos() {
   });
 
   /* Registro */
-  $('btnSalida').addEventListener('click', accionPedir);
   $('btnLlegada').addEventListener('click', accionLlegada);
   $('nombre').addEventListener('blur', function () { $('nombre').value = limpiarNombre($('nombre').value); });
   $('tab-registro').addEventListener('click', clickRegistro);
@@ -1396,6 +1539,7 @@ function enlazarEventos() {
     renderReportes();
   });
   $('repGrupo').addEventListener('change', function (e) { rep.grupo = e.target.value; rep.alumno = ''; renderReportes(); });
+  $('repDestino').addEventListener('change', function (e) { rep.destino = e.target.value; renderReportes(); });
   $('repAlumno').addEventListener('change', function (e) { rep.alumno = e.target.value; renderReportes(); });
 
   /* Configuración */
@@ -1405,6 +1549,9 @@ function enlazarEventos() {
     switch (b.dataset.accion) {
       case 'grupo-agregar': agregarGrupo(); break;
       case 'grupo-quitar': quitarGrupo(parseInt(b.dataset.i, 10)); break;
+      case 'motivo-agregar': agregarMotivo(); break;
+      case 'motivo-quitar': quitarMotivo(parseInt(b.dataset.i, 10)); break;
+      case 'motivo-editar': renombrarMotivo(parseInt(b.dataset.i, 10)); break;
       case 'pin-crear': pinCrear(); break;
       case 'pin-cambiar': pinCambiar(); break;
       case 'pin-quitar': pinQuitar(); break;
