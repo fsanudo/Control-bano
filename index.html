@@ -114,6 +114,14 @@ input:focus,select:focus{ outline:3px solid #93c5fd; border-color:var(--azul2); 
 .llegada-ancha{ display:block; width:100%; margin-top:16px; }
 @media (max-width:900px){ .destinos .btn{ flex-basis:calc(33.333% - 8px); } }
 @media (max-width:560px){ .destinos .btn{ flex-basis:100%; min-height:64px; } }
+.alumnos{ display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px; max-height:280px; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:2px; }
+.alumnos .vacio{ grid-column:1 / -1; }
+.alumno{ min-height:48px; padding:6px 12px; border:2px solid var(--borde); border-radius:10px; background:#fff; color:var(--texto);
+  font:inherit; font-size:16px; font-weight:600; text-align:left; touch-action:manipulation; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.alumno[aria-pressed="true"]{ background:var(--azul2); border-color:var(--azul2); color:#fff; }
+.alumno small{ font-size:13px; font-weight:800; border-radius:999px; padding:2px 8px; white-space:nowrap; }
+.alumno.fuera small{ background:#fef3c7; color:#78350f; }
+.alumno.espera small{ background:#e0e7ff; color:#1e1b4b; }
 .acciones{ display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
 
 /* Mensajes */
@@ -223,6 +231,10 @@ td.acc .btn + .btn{ margin-left:8px; }
           <select id="grupo"></select>
         </label>
       </div>
+      <div id="panelAlumnos" hidden>
+        <p class="etq-destino" id="etqAlumnos"></p>
+        <div id="listaAlumnos" class="alumnos"></div>
+      </div>
       <p class="etq-destino">Pedir salida: ¿a dónde va? <span>Toca el destino para agregarlo a la lista de espera</span></p>
       <div id="botonesDestino" class="destinos"></div>
       <button id="btnLlegada" class="btn grande llegada llegada-ancha" type="button">Llegada</button>
@@ -316,6 +328,18 @@ td.acc .btn + .btn{ margin-left:8px; }
     </div>
 
     <div class="tarjeta">
+      <h3>Alumnos por grupo</h3>
+      <div id="cfgAlumnos"></div>
+      <div class="fila" style="margin-top:12px">
+        <button type="button" class="btn" data-accion="alumnos-imp">Importar lista (CSV)</button>
+        <button type="button" class="btn sec" data-accion="alumnos-plantilla">Descargar plantilla CSV</button>
+        <button type="button" class="btn sec peligro" data-accion="alumnos-borrar">Quitar lista</button>
+        <input type="file" id="archivoAlumnos" accept=".csv,text/csv,text/plain" hidden>
+      </div>
+      <p class="nota">El archivo CSV debe tener las columnas «Grupo» y «Nombre» (una fila por alumno). Al importar se reemplaza la lista actual y se agregan los grupos que falten; los registros anteriores no cambian. En Registro, al elegir un grupo aparecen sus alumnos para tocarlos.</p>
+    </div>
+
+    <div class="tarjeta">
       <h3>Destinos de salida</h3>
       <div id="cfgMotivos" class="chips"></div>
       <div class="fila">
@@ -355,7 +379,7 @@ td.acc .btn + .btn{ margin-left:8px; }
         <button type="button" class="btn sec" data-accion="respaldo-imp">Importar respaldo</button>
         <input type="file" id="archivoRespaldo" accept=".json,application/json" hidden>
       </div>
-      <p class="nota">El respaldo incluye registros, grupos, destinos, límite y umbral; no incluye el PIN ni la lista de espera.</p>
+      <p class="nota">El respaldo incluye registros, grupos, alumnos, destinos, límite y umbral; no incluye el PIN ni la lista de espera.</p>
     </div>
 
     <div class="tarjeta">
@@ -422,6 +446,8 @@ var MOTIVO_BASE = 'Baño';     /* destino de los registros anteriores a los dest
 var MOTIVOS_BASE = ['Baño', 'Enfermería', 'Papel', 'Requerido por maestro', 'Disciplina'];
 var MAX_MOTIVOS = 12;
 var MAX_LARGO_MOTIVO = 30;
+var MAX_ALUMNOS = 3000;
+var MAX_LARGO_NOMBRE = 80;
 var MS_INACTIVIDAD = 2 * 60 * 1000;
 var DIAS_SEM = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 var RE_FECHA_HORA = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})$/;
@@ -512,7 +538,7 @@ var almacenOk = true;
 
 function nuevoEstado() {
   return { schema: ESQUEMA, creado: fmtLocal(new Date()), grupos: GRUPOS_BASE.slice(), umbral: UMBRAL_BASE,
-           limite: LIMITE_BASE, motivos: MOTIVOS_BASE.slice(), pin: null, ultimoRespaldo: null, registros: [], cola: [] };
+           limite: LIMITE_BASE, motivos: MOTIVOS_BASE.slice(), alumnos: [], grupoActual: '', pin: null, ultimoRespaldo: null, registros: [], cola: [] };
 }
 
 /* Valida y limpia un objeto de datos (carga local o respaldo importado) */
@@ -563,6 +589,18 @@ function sanear(d, estricto) {
     cola.push({ id: id, nombre: nombre, grupo: grupo, motivo: motivoDe(x), solicitado: x.solicitado });
   });
   cola.sort(porSolicitadoAsc);
+  /* Lista de alumnos por grupo (se conserva el orden del archivo) */
+  var alumnos = [], vistosA = {};
+  (Array.isArray(d.alumnos) ? d.alumnos : []).forEach(function (x) {
+    if (!x || typeof x !== 'object' || alumnos.length >= MAX_ALUMNOS) return;
+    var nombre = typeof x.nombre === 'string' ? limpiarNombre(x.nombre).slice(0, MAX_LARGO_NOMBRE) : '';
+    var grupo = typeof x.grupo === 'string' ? x.grupo.replace(/\s+/g, ' ').trim().slice(0, 12) : '';
+    if (!nombre || !grupo) return;
+    var k = clave(nombre, grupo);
+    if (vistosA[k]) return;
+    vistosA[k] = true;
+    alumnos.push({ nombre: nombre, grupo: grupo });
+  });
   var grupos = base.grupos;
   if (Array.isArray(d.grupos)) {
     grupos = [];
@@ -578,13 +616,15 @@ function sanear(d, estricto) {
     estado: {
       schema: ESQUEMA,
       creado: fechaValida(d.creado) ? d.creado : base.creado,
-      grupos: grupos, umbral: umbral, limite: limite, motivos: motivos,
+      grupos: grupos, umbral: umbral, limite: limite, motivos: motivos, alumnos: alumnos,
+      grupoActual: (typeof d.grupoActual === 'string' && grupos.indexOf(d.grupoActual) >= 0) ? d.grupoActual : '',
       pin: (typeof d.pin === 'string' && /^\d+$/.test(d.pin)) ? d.pin : null,
       ultimoRespaldo: fechaValida(d.ultimoRespaldo) ? d.ultimoRespaldo : null,
       registros: registros, cola: cola
     },
     descartados: descartados,
-    motivosEnArchivo: motivosEnArchivo
+    motivosEnArchivo: motivosEnArchivo,
+    alumnosEnArchivo: Array.isArray(d.alumnos)
   };
 }
 
@@ -804,7 +844,7 @@ function verificarInactividad() {
    "Llegada". Cualquier alumno en espera se puede cancelar.
    ============================================================ */
 function renderGrupoSelect() {
-  var sel = $('grupo'), actual = sel.value;
+  var sel = $('grupo'), actual = sel.value || estado.grupoActual || '';
   sel.innerHTML = '<option value="">Selecciona grupo</option>' +
     estado.grupos.map(function (g) { return '<option value="' + esc(g) + '">' + esc(g) + '</option>'; }).join('');
   sel.value = estado.grupos.indexOf(actual) >= 0 ? actual : '';
@@ -812,6 +852,7 @@ function renderGrupoSelect() {
 
 function renderDatalist() {
   var mapa = {};
+  estado.alumnos.forEach(function (a) { mapa[normalizar(a.nombre)] = a.nombre; });
   estado.registros.slice().sort(porSalidaAsc).forEach(function (r) { mapa[normalizar(r.nombre)] = r.nombre; });
   var nombres = Object.keys(mapa).map(function (k) { return mapa[k]; })
     .sort(function (a, b) { return a.localeCompare(b, 'es'); });
@@ -907,6 +948,54 @@ function renderListas() {
   ) : '<p class="vacio">Aún no hay registros hoy.</p>';
 }
 
+/* Alumnos del grupo elegido, para tocarlos en lugar de escribir su nombre */
+function alumnosDeGrupo(g) {
+  var n = normalizar(g);
+  return estado.alumnos.filter(function (a) { return normalizar(a.grupo) === n; });
+}
+function renderAlumnos() {
+  var panel = $('panelAlumnos');
+  if (!estado.alumnos.length) { panel.hidden = true; return; }
+  panel.hidden = false;
+  var g = $('grupo').value, cont = $('listaAlumnos'), arriba = cont.scrollTop;
+  if (!g) {
+    $('etqAlumnos').innerHTML = 'Alumnos';
+    cont.innerHTML = '<p class="vacio">Elige un grupo para ver sus alumnos.</p>';
+    return;
+  }
+  $('etqAlumnos').innerHTML = 'Alumnos de ' + esc(g) + ' <span>Toca un alumno para seleccionarlo</span>';
+  var lista = alumnosDeGrupo(g);
+  if (!lista.length) {
+    cont.innerHTML = '<p class="vacio">No hay alumnos cargados para ' + esc(g) + '. Escribe el nombre o importa la lista en Configuración.</p>';
+    return;
+  }
+  var fuera = {}, espera = {};
+  estado.registros.forEach(function (r) { if (abierto(r)) fuera[clave(r.nombre, r.grupo)] = true; });
+  estado.cola.forEach(function (c) { espera[clave(c.nombre, c.grupo)] = true; });
+  var txt = normalizar($('nombre').value);
+  var exacto = lista.some(function (a) { return normalizar(a.nombre) === txt; });
+  var vis = (txt && !exacto) ? lista.filter(function (a) { return normalizar(a.nombre).indexOf(txt) >= 0; }) : lista;
+  cont.innerHTML = vis.length ? vis.map(function (a) {
+    var k = clave(a.nombre, a.grupo), est = fuera[k] ? 'fuera' : (espera[k] ? 'espera' : '');
+    var sel = exacto && normalizar(a.nombre) === txt;
+    return '<button type="button" class="alumno' + (est ? ' ' + est : '') + '" data-accion="alumno" data-alumno="' + esc(a.nombre) +
+           '" aria-pressed="' + (sel ? 'true' : 'false') + '"><span>' + esc(a.nombre) + '</span>' +
+           (est ? '<small>' + (est === 'fuera' ? 'Fuera' : 'En espera') + '</small>' : '') + '</button>';
+  }).join('') : '<p class="vacio">Ningún alumno de ' + esc(g) + ' coincide con lo escrito; se registrará con el nombre escrito.</p>';
+  cont.scrollTop = arriba;
+}
+
+/* Cambio de grupo: se recuerda como "grupo actual" y se limpia el nombre si era de un alumno del grupo anterior */
+function cambiarGrupo() {
+  var anterior = estado.grupoActual, nuevo = $('grupo').value, txt = normalizar($('nombre').value);
+  function enGrupo(g) {
+    return !!g && alumnosDeGrupo(g).some(function (a) { return normalizar(a.nombre) === txt; });
+  }
+  if (txt && enGrupo(anterior) && !enGrupo(nuevo)) $('nombre').value = '';
+  estado.grupoActual = nuevo; guardar();
+  renderAlumnos();
+}
+
 /* Botones de destino (uno por cada destino configurado) */
 function renderDestinos() {
   $('botonesDestino').innerHTML = estado.motivos.map(function (m) {
@@ -916,6 +1005,7 @@ function renderDestinos() {
 
 function renderRegistro() {
   renderAvisoRespaldo();
+  renderAlumnos();
   renderDestinos();
   renderDatalist();
   renderListas();
@@ -924,7 +1014,8 @@ function renderRegistro() {
 function leerFormulario() {
   return { nombre: limpiarNombre($('nombre').value), grupo: $('grupo').value };
 }
-function limpiarFormulario() { $('nombre').value = ''; $('grupo').value = ''; }
+/* Se limpia el nombre; el grupo se conserva porque es el grupo en el que se encuentra el maestro */
+function limpiarFormulario() { $('nombre').value = ''; }
 
 /* Botón de destino: agrega al alumno, con ese destino, al final de la lista de espera */
 function accionPedir(motivoPedido) {
@@ -1012,6 +1103,14 @@ async function clickRegistro(e) {
 
   /* Botones de destino */
   if (accion === 'pedir') { accionPedir(b.dataset.motivo); return; }
+
+  /* Alumno de la lista del grupo: seleccionar (otro toque lo deselecciona) */
+  if (accion === 'alumno') {
+    var nom = b.dataset.alumno;
+    $('nombre').value = normalizar($('nombre').value) === normalizar(nom) ? '' : nom;
+    renderAlumnos();
+    return;
+  }
 
   /* Acciones de la lista de espera */
   if (accion === 'vaciar-cola') {
@@ -1267,6 +1366,17 @@ function renderConfig() {
            '" aria-label="Quitar grupo ' + esc(g) + '">✕</button></span>';
   }).join('') : '<p class="vacio">No hay grupos. Agrega al menos uno.</p>';
 
+  /* Alumnos por grupo */
+  var porGrupo = {}, ordenG = [];
+  estado.alumnos.forEach(function (a) { if (!porGrupo[a.grupo]) { porGrupo[a.grupo] = 0; ordenG.push(a.grupo); } porGrupo[a.grupo]++; });
+  $('cfgAlumnos').innerHTML = estado.alumnos.length
+    ? '<p style="margin:0 0 8px"><strong>' + estado.alumnos.length + '</strong> alumnos en <strong>' + ordenG.length + '</strong> grupos.</p>' +
+      tabla([['Grupo'], ['Alumnos', true]], ordenG.map(function (g) {
+        var existe = estado.grupos.some(function (x) { return normalizar(x) === normalizar(g); });
+        return [esc(g) + (existe ? '' : ' <span class="nota">(este grupo no está en la lista de Grupos)</span>'), String(porGrupo[g])];
+      }))
+    : '<p class="vacio">Aún no hay alumnos cargados. Descarga la plantilla, llénala con tus grupos e impórtala.</p>';
+
   /* Destinos de salida */
   $('cfgMotivos').innerHTML = estado.motivos.map(function (m, i) {
     return '<span class="chip">' + esc(m) +
@@ -1310,9 +1420,106 @@ function agregarGrupo() {
 function quitarGrupo(i) {
   var g = estado.grupos[i];
   if (g === undefined) return;
-  estado.grupos.splice(i, 1); guardar();
+  estado.grupos.splice(i, 1);
+  if (estado.grupoActual === g) estado.grupoActual = '';
+  guardar();
   renderConfig(); renderGrupoSelect();
   toast('Grupo quitado: ' + g + '. Los registros existentes se conservan.', 'ok');
+}
+
+/* ---- Lista de alumnos (CSV) ---- */
+/* Lee un CSV (coma, punto y coma o tabulador; comillas dobles; saltos de línea dentro de comillas) */
+function parsearCSV(t) {
+  t = String(t).replace(/^\uFEFF/, '');
+  var linea = t.split(/\r\n|\n|\r/).filter(function (l) { return l.trim(); })[0] || '';
+  var cuenta = { ',': linea.split(',').length, ';': linea.split(';').length, '\t': linea.split('\t').length };
+  var delim = ',';
+  if (cuenta[';'] > cuenta[delim]) delim = ';';
+  if (cuenta['\t'] > cuenta[delim]) delim = '\t';
+  var filas = [], fila = [], campo = '', q = false, i, c;
+  for (i = 0; i < t.length; i++) {
+    c = t.charAt(i);
+    if (q) {
+      if (c === '"') { if (t.charAt(i + 1) === '"') { campo += '"'; i++; } else q = false; }
+      else campo += c;
+    } else if (c === '"') { q = true; }
+    else if (c === delim) { fila.push(campo); campo = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && t.charAt(i + 1) === '\n') i++;
+      fila.push(campo); campo = ''; filas.push(fila); fila = [];
+    } else campo += c;
+  }
+  if (campo !== '' || fila.length) { fila.push(campo); filas.push(fila); }
+  return filas.filter(function (f) { return f.some(function (x) { return x.trim() !== ''; }); });
+}
+
+/* Convierte el CSV en lista de alumnos; lanza Error con un mensaje claro si no es válido */
+function interpretarAlumnos(texto) {
+  var filas = parsearCSV(texto);
+  if (filas.length < 2) throw new Error('El archivo no tiene alumnos (debe tener encabezados y al menos una fila).');
+  var enc = filas[0].map(normalizar), iG = enc.indexOf('grupo'), iN = -1;
+  ['nombre', 'alumno', 'nombre del alumno', 'nombre completo'].forEach(function (n) { if (iN < 0) iN = enc.indexOf(n); });
+  if (iG < 0 || iN < 0) throw new Error('La primera fila debe tener los encabezados «Grupo» y «Nombre».');
+  var alumnos = [], vistos = {}, omitidas = 0, grupos = estado.grupos.slice(), nuevos = [];
+  for (var i = 1; i < filas.length; i++) {
+    var nombre = limpiarNombre(filas[i][iN] || '').slice(0, MAX_LARGO_NOMBRE);
+    var grupo = String(filas[i][iG] || '').replace(/\s+/g, ' ').trim().slice(0, 12);
+    if (!nombre || !grupo) { omitidas++; continue; }
+    var gn = normalizar(grupo), canon = null;
+    for (var j = 0; j < grupos.length; j++) { if (normalizar(grupos[j]) === gn) { canon = grupos[j]; break; } }
+    if (!canon) { grupos.push(grupo); nuevos.push(grupo); canon = grupo; }
+    var k = clave(nombre, canon);
+    if (vistos[k]) { omitidas++; continue; }
+    vistos[k] = true;
+    alumnos.push({ nombre: nombre, grupo: canon });
+    if (alumnos.length > MAX_ALUMNOS) throw new Error('Demasiados alumnos (máximo ' + MAX_ALUMNOS + ').');
+  }
+  if (!alumnos.length) throw new Error('No se encontró ningún alumno con grupo y nombre.');
+  return { alumnos: alumnos, grupos: grupos, nuevos: nuevos, omitidas: omitidas };
+}
+
+function importarAlumnos(e) {
+  var entrada = e.target, f = entrada.files && entrada.files[0];
+  if (!f) return;
+  if (f.size > 2 * 1024 * 1024) { entrada.value = ''; toast('El archivo es demasiado grande para ser una lista de alumnos.', 'error'); return; }
+  var lector = new FileReader();
+  lector.onerror = function () { entrada.value = ''; toast('No se pudo leer el archivo.', 'error'); };
+  lector.onload = async function () {
+    var buf = lector.result; entrada.value = '';
+    var texto;
+    try { texto = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+    catch (_) { texto = new TextDecoder('windows-1252').decode(buf); }   /* CSV guardado como ANSI desde Excel */
+    var res;
+    try { res = interpretarAlumnos(texto); }
+    catch (err) { toast(err.message, 'error'); return; }
+    var ng = {}; res.alumnos.forEach(function (a) { ng[a.grupo] = true; });
+    var ok = await dialogo({
+      titulo: 'Importar lista de alumnos',
+      texto: 'El archivo trae ' + res.alumnos.length + ' alumnos en ' + Object.keys(ng).length + ' grupos' +
+             (res.nuevos.length ? ' (se agregarán los grupos: ' + res.nuevos.join(', ') + ')' : '') +
+             (res.omitidas ? '; ' + res.omitidas + ' filas se omitirán por estar incompletas o repetidas' : '') +
+             '. Reemplazará la lista actual (' + estado.alumnos.length + ' alumnos). Los registros anteriores no cambian. ¿Continuar?',
+      aceptar: 'Importar lista'
+    });
+    if (!ok) return;
+    estado.alumnos = res.alumnos; estado.grupos = res.grupos; guardar();
+    renderTodo();
+    toast('Lista cargada: ' + res.alumnos.length + ' alumnos.', 'ok');
+  };
+  lector.readAsArrayBuffer(f);
+}
+
+async function quitarAlumnos() {
+  if (!estado.alumnos.length) { toast('No hay lista de alumnos.', 'aviso'); return; }
+  var ok = await dialogo({ titulo: 'Quitar lista de alumnos', texto: 'Se quitarán los ' + estado.alumnos.length + ' alumnos cargados. Los registros y grupos no cambian. ¿Continuar?', aceptar: 'Quitar lista', peligro: true });
+  if (!ok) return;
+  estado.alumnos = []; guardar(); renderTodo();
+  toast('Lista de alumnos quitada.', 'ok');
+}
+
+function descargarPlantillaAlumnos() {
+  var filas = [['Grupo', 'Nombre'], ['1A', 'Ana Pérez López'], ['1A', 'Luis Hernández Ruiz'], ['1B', 'María González Soto'], ['1B', 'Carlos Ramírez Díaz']];
+  entregarArchivo('plantilla-alumnos.csv', csv(filas), 'text/csv;charset=utf-8');
 }
 
 function agregarMotivo() {
@@ -1381,7 +1588,7 @@ function pinQuitar() {
 
 async function exportarRespaldo() {
   var datos = { app: 'ControlBano', schema: ESQUEMA, exportadoEn: fmtLocal(new Date()),
-                grupos: estado.grupos, motivos: estado.motivos, umbral: estado.umbral, limite: estado.limite, registros: estado.registros };
+                grupos: estado.grupos, alumnos: estado.alumnos, motivos: estado.motivos, umbral: estado.umbral, limite: estado.limite, registros: estado.registros };
   var ok = await entregarArchivo('respaldo-control-bano-' + hoy() + '.json', JSON.stringify(datos, null, 2), 'application/json');
   if (ok) {
     estado.ultimoRespaldo = fmtLocal(new Date()); guardar();
@@ -1408,6 +1615,8 @@ function importarArchivo(e) {
       aceptar: 'Reemplazar datos', peligro: true
     });
     if (!ok) return;
+    if (!r.alumnosEnArchivo) r.estado.alumnos = estado.alumnos;   /* respaldo anterior a la lista de alumnos: se conserva la actual */
+    if (r.estado.grupos.indexOf(estado.grupoActual) >= 0) r.estado.grupoActual = estado.grupoActual;
     if (!r.motivosEnArchivo) r.estado.motivos = estado.motivos;   /* respaldo anterior a los destinos: se conservan los actuales */
     r.estado.pin = estado.pin;
     r.estado.cola = estado.cola;
@@ -1468,7 +1677,7 @@ async function quitarEjemplos() {
 }
 
 async function borrarTodo() {
-  var a = await dialogo({ titulo: 'Borrar todos los datos', texto: 'Se eliminarán todos los registros, la lista de espera, los grupos, el PIN y la configuración de este iPad. No se puede deshacer. ¿Quieres continuar?', aceptar: 'Continuar', peligro: true });
+  var a = await dialogo({ titulo: 'Borrar todos los datos', texto: 'Se eliminarán todos los registros, la lista de espera, los grupos, los alumnos cargados, el PIN y la configuración de este iPad. No se puede deshacer. ¿Quieres continuar?', aceptar: 'Continuar', peligro: true });
   if (!a) return;
   var b = await dialogo({ titulo: 'Confirmación final', texto: 'Escribe la palabra BORRAR (en mayúsculas) para confirmar.', entrada: true, aceptar: 'Borrar todo', peligro: true });
   if (b === null) return;
@@ -1500,6 +1709,8 @@ function enlazarEventos() {
 
   /* Registro */
   $('btnLlegada').addEventListener('click', accionLlegada);
+  $('nombre').addEventListener('input', renderAlumnos);
+  $('grupo').addEventListener('change', cambiarGrupo);
   $('nombre').addEventListener('blur', function () { $('nombre').value = limpiarNombre($('nombre').value); });
   $('tab-registro').addEventListener('click', clickRegistro);
 
@@ -1552,6 +1763,9 @@ function enlazarEventos() {
       case 'motivo-agregar': agregarMotivo(); break;
       case 'motivo-quitar': quitarMotivo(parseInt(b.dataset.i, 10)); break;
       case 'motivo-editar': renombrarMotivo(parseInt(b.dataset.i, 10)); break;
+      case 'alumnos-imp': $('archivoAlumnos').click(); break;
+      case 'alumnos-plantilla': descargarPlantillaAlumnos(); break;
+      case 'alumnos-borrar': quitarAlumnos(); break;
       case 'pin-crear': pinCrear(); break;
       case 'pin-cambiar': pinCambiar(); break;
       case 'pin-quitar': pinQuitar(); break;
@@ -1578,6 +1792,7 @@ function enlazarEventos() {
     toast('Límite guardado: ' + v + (v === 1 ? ' alumno' : ' alumnos') + ' fuera a la vez.', 'ok');
   });
   $('archivoRespaldo').addEventListener('change', importarArchivo);
+  $('archivoAlumnos').addEventListener('change', importarAlumnos);
 
   /* Inactividad: se reinicia con cualquier toque o tecla */
   ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(function (ev) {
